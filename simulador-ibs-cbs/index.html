@@ -303,6 +303,18 @@ summary:before{color:var(--primary)}
 .nameitems button{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;background:white;color:#25303b;font-size:14px;padding:12px;border-bottom:1px solid #ddd;border-radius:0}
 .nameitems button:hover,.nameitems button:focus-visible{background:#fff0eb;color:#941514}
 .memory{white-space:pre-line;line-height:1.6}
+#pilotReport{white-space:pre-line;line-height:1.55;margin-bottom:16px}
+#pilotReport,#pilotInfo{background:#fff4de;color:#663800;border-left:4px solid #b84c08;border-radius:9px;padding:14px}
+#pilotInfo a{color:inherit;font-weight:700}
+@media(prefers-reduced-motion:no-preference){
+ .brand{perspective:480px}
+ .brand svg{transform-origin:center;transition:transform .22s ease}
+ .brand:hover svg{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(1.06)}
+ @keyframes arteconRise{0%,100%{transform:translateY(0)}45%{transform:translateY(-10px)}}
+ .brand:is(:hover,:focus-visible,.pulse) #arteconMark path:is(:nth-child(2),:nth-child(3),:nth-child(4)){animation:arteconRise .52s ease-in-out}
+ .brand:is(:hover,:focus-visible,.pulse) #arteconMark path:nth-child(3){animation-delay:85ms}
+ .brand:is(:hover,:focus-visible,.pulse) #arteconMark path:nth-child(4){animation-delay:170ms}
+}
 </style>
 </head>
 <body>
@@ -325,6 +337,7 @@ summary:before{color:var(--primary)}
 <div class="tools"><span>Área do cliente</span><button id="help" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3 M12 17h.01"/></svg>Como funciona</button></div>
 </div></header>
 <main class="wrap">
+<p id="pilotInfo" hidden><b>Teste interno · Artecon</b> — Use dados fictícios. Os valores vêm do piloto da Receita e podem divergir das regras vigentes. Não use para cobrança ou recolhimento. <a href="./">Sair do teste</a></p>
 <div id="assistance" class="actions"><button class="secondary" id="openNotes" aria-haspopup="dialog">Minhas notas</button><button class="secondary" id="openHistory" aria-haspopup="dialog">Histórico</button><button class="secondary" id="askSupport" aria-haspopup="dialog">Solicitar ajuda à Artecon</button><span id="sharingState" role="status"></span><button id="stopShare" hidden>Encerrar compartilhamento</button></div>
 <div class="heading"><div><h1>Simulador de <span>IBS e CBS</span></h1><p>Compare fornecedores ou calcule o preço de venda com a margem desejada.</p></div>
 <button id="restart" aria-label="Limpar e recalcular" title="Limpar e recalcular" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4v6h6 M4 10a8 8 0 1 1 1 7"/></svg><span>Limpar e recalcular</span></button></div>
@@ -536,7 +549,7 @@ summary:before{color:var(--primary)}
   <button id="retryTax">Tentar novamente</button>
   <button class="secondary" id="fixTax">Conferir dados da venda</button>
 </section>
-<section class="panel results" id="results" tabindex="-1" aria-labelledby="resultTitle"><div class="result-title"><h2 id="resultTitle">Resultado da simulação</h2><span class="badge" id="resultBadge">Estimativa</span></div><div id="highlights" class="cards"></div><div id="taxNotice" class="bar info"></div><p id="taxSource"></p><details id="breakdown"><summary>Detalhar cálculo</summary><p class="memory" id="resultMemory"></p><div class="table-wrap"><table class="compare"><thead><tr><th id="componentHeader">Componente (por unidade)</th><th id="firstHeader">Fornecedor Simples</th><th id="secondHeader">Fornecedor regular</th></tr></thead><tbody id="rows"></tbody></table></div><p class="fine" id="engineVersion"></p></details></section>
+<section class="panel results" id="results" tabindex="-1" aria-labelledby="resultTitle"><div class="result-title"><h2 id="resultTitle">Resultado da simulação</h2><span class="badge" id="resultBadge">Estimativa</span></div><div id="pilotReport" hidden></div><div id="highlights" class="cards"></div><div id="taxNotice" class="bar info"></div><p id="taxSource"></p><details id="breakdown"><summary>Detalhar cálculo</summary><p class="memory" id="resultMemory"></p><div class="table-wrap"><table class="compare"><thead><tr><th id="componentHeader">Componente (por unidade)</th><th id="firstHeader">Fornecedor Simples</th><th id="secondHeader">Fornecedor regular</th></tr></thead><tbody id="rows"></tbody></table></div><p class="fine" id="engineVersion"></p></details></section>
 </aside></div>
 <footer><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 12l3 3 5-6"/></svg><span>Simulação para empresas no regime regular. Os resultados são estimativas e não substituem a apuração fiscal. O XML é lido no navegador. Só é enviado ao arquivo privado se você escolher salvá-lo. Para o cálculo, enviamos apenas os dados fiscais necessários.</span></footer>
 <dialog id="instructions" aria-labelledby="howTitle"><h2 id="howTitle">Como funciona</h2>
@@ -580,6 +593,9 @@ summary:before{color:var(--primary)}
 // O proxy é publicado pela Edge Function do projeto. A chave pública identifica o app; não autoriza acesso a dados privados.
 const localEngine = document.getElementById("sameOrigin").content === "local" || ['http://127.0.0.1:8000', 'http://localhost:8000'].includes(location.origin);
 const ENGINE_URL = localEngine ? '/api/calcular' : 'https://kmdrqkiyhdmdtufrogke.supabase.co/functions/v1/simulador-ibs-cbs';
+// A chave temporária só existe na memória desta página. Retire o fragmento do histórico.
+const pilotKey = !localEngine && /^#teste=[a-f0-9]{48}$/.test(location.hash||'') ? location.hash.slice(7) : '';
+if(pilotKey)history.replaceState(null,'',location.pathname+location.search);
 const SUPA_KEY='sb_publishable_4eHrESOoQYRC7bR9rYKGBg_If2lOjnE';
 const $=id=>document.getElementById(id);const money=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number.isFinite(n)?n:0);
 function num(id) {
@@ -715,7 +731,7 @@ function accountingExamples(base) {
   });
 }
 
-function validateFiscalResponse(data, date, item) {
+function validateFiscalResponse(data, date, item, preview=false) {
   const detail = data.objetos?.[0]?.tribCalc?.IBSCBS;
   const base = data.total?.tribCalc?.IBSCBSTot?.vBCIBSCBS;
   if ((base != null && Number(base) !== item.baseCalculo) ||
@@ -723,6 +739,8 @@ function validateFiscalResponse(data, date, item) {
       (detail?.cClassTrib != null && detail.cClassTrib !== item.cClassTrib)) {
     throw Error('A base ou classificação retornada pela Receita difere da operação enviada. Confira com a Artecon.');
   }
+  if(preview && (base==null || !detail || detail.CST!==item.cst || detail.cClassTrib!==item.cClassTrib))
+    throw Error('O piloto não confirmou a base e a classificação. Confira os dados.');
   if (!date.startsWith('2026-')) return;
   const integral = item.cClassTrib === '000001';
   const reduced = item.nbs === '113022100' && item.cClassTrib === '200052';
@@ -731,6 +749,7 @@ function validateFiscalResponse(data, date, item) {
   if (!integral && !reduced && !(Number(nominal) > 0.9)) return;
   const expected = accountingExamples(item.baseCalculo)[reduced ? 1 : 0];
   if ((nominal != null && Number(nominal) !== 0.9) || (amount != null && Number(amount) !== expected.cbs)) {
+    if(preview)return 'Divergência de CBS em 2026. Não use este resultado para definir o preço.';
     throw Error('A CBS retornada pela calculadora da Receita diverge da regra de 2026 para esta operação. O cálculo foi bloqueado. Mantenha a data real da venda e consulte a Artecon.');
   }
 }
@@ -829,7 +848,7 @@ function renderSummary(scenarios, sale, service) {
       const title = add(card,'h3',index ? 'Regime regular' : 'Simples Nacional');
       if (best) add(title,'span','Menor custo');
     }
-    add(card,'small',sale ? 'Preço final com IBS e CBS' : 'Custo líquido por unidade');
+    add(card,'small',sale ? (pilotKey?'Preço experimental do piloto':'Preço final com IBS e CBS') : 'Custo líquido por unidade');
     add(card,'strong',money(sale ? s.final : s.total));
     if ((!sale && maximum > 0 && offers.length === 2) || (sale && s.profit >= 0)) {
       const bar = add(card,'div','','track');
@@ -858,7 +877,20 @@ function renderSummary(scenarios, sale, service) {
   });
 }
 
+if(pilotKey){
+  $('pilotInfo').hidden=false;
+  $('assistance').hidden=true;
+  document.querySelector('.tools span').textContent='Teste interno';
+}
+$('brand').addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse')return;
+  const r=e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--rx',(0.5-(e.clientY-r.top)/r.height)*16+'deg');
+  e.currentTarget.style.setProperty('--ry',((e.clientX-r.left)/r.width-0.5)*22+'deg');
+});
 $('brand').addEventListener('click', () => {
+  $('brand').classList.add('pulse');
+  setTimeout(()=>$('brand').classList.remove('pulse'),740);
   document.querySelector('[data-mode][aria-pressed="true"]').focus({preventScroll:true});
   window.scrollTo(0,0);
 });
@@ -886,7 +918,7 @@ document.querySelectorAll('[data-mode]').forEach(button => {
   });
 });
 function updateOperation() {
-  $('onlineNotice').hidden=localEngine;
+  $('onlineNotice').hidden=localEngine||!!pilotKey;
   document.querySelectorAll('[data-mode]').forEach(button =>
     button.setAttribute('aria-pressed',String(button.dataset.mode === $('operation').value)));
   const service = $('operation').value === 'service';
@@ -938,7 +970,7 @@ async function calcTax(scenario) {
   };
   if (!service) payload.tpDoc = Number($('tipo').value);
   const result = await requestTax(payload);
-  validateFiscalResponse(result.data,date,item);
+  result.alert=validateFiscalResponse(result.data,date,item,!!pilotKey);
   return result;
 }
 const unavailable = 'A consulta à Receita Federal está temporariamente indisponível. Tente novamente em alguns minutos.';
@@ -1084,12 +1116,14 @@ function taxErrorMessage(error) {
 }
 
 async function requestTax(payload) {
-  const response = await fetch(ENGINE_URL, {
+  const response = await fetch(pilotKey ? ENGINE_URL+'-teste' : ENGINE_URL, {
+    redirect:'error',
     method:'POST', signal:AbortSignal.timeout(50000),
-    headers:{'Content-Type':'application/json', ...(localEngine ? {} : {apikey: SUPA_KEY})},
+    headers:{'Content-Type':'application/json', ...(localEngine ? {} : {apikey: SUPA_KEY}),...(pilotKey?{Authorization:'Bearer '+pilotKey}:{})},
     body:JSON.stringify(payload)
   });
   if (response.status === 429) throw Error('Limite de consultas atingido. Aguarde um minuto e tente novamente.');
+  if(pilotKey && response.status===403)throw Error('Acesso de teste inválido ou expirado. Abra novamente o convite da Artecon.');
   if (response.status===503) {
     const error = new Error('Cálculo fiscal temporariamente indisponível. A fonte de alíquotas ainda precisa ser validada pela Artecon.');
     error.name = 'TaxUnavailable';
@@ -1107,7 +1141,7 @@ function taxSource(result, state) {
   const simulated = state === 'CALCULO_SIMULADO' || result.warning;
   const origin = result.engine === 'offline'
     ? 'Calculadora da Receita Federal · versão offline operada pela Artecon'
-    : 'Receita Federal (homologação)';
+    : pilotKey?'Piloto da Receita Federal · sem validade fiscal':'Receita Federal (homologação)';
   return 'IBS e CBS brutos · ' + origin + ' · ' + result.receivedAt + ' (Brasília).' +
     (simulated ? ' A Receita sinalizou um cálculo simulado.' : '') +
     (result.warning && !/^\d+$/.test(result.warning) ? ' ' + result.warning : '');
@@ -1138,8 +1172,29 @@ function saleResult(scenario, tax) {
   };
 }
 
+function previewReport(scenarios, service){
+  const classification=$(service?'serviceClass':'cclass').value.trim();
+  const reduced=service && $('nbs').value.replaceAll('.','').trim()==='113022100' && classification==='200052';
+  const ref=$('date').value.startsWith('2026-') && (classification==='000001'||reduced);
+  const lines=['TESTE INTERNO · Sem validade fiscal. Os valores abaixo são experimentais.'];
+  scenarios.forEach((s,i)=>{
+    if(!s)return;
+    const title=service?'Serviço':i?'Fornecedor regular':'Fornecedor do Simples';
+    lines.push(title+' · base '+money(s.price));
+    if(s.pilotAlert)lines.push(s.pilotAlert);
+    lines.push('Piloto da Receita · IBS '+money(s.ibs)+' · CBS '+money(s.cbs)+' · Total bruto '+money(roundMoney(s.ibs+s.cbs)));
+    if(ref){
+      const expected=accountingExamples(s.price)[reduced?1:0];
+      lines.push('Conferência da Artecon para 2026 · IBS '+money(expected.ibs)+' · CBS '+money(expected.cbs)+' · Total bruto '+money(roundMoney(expected.ibs+expected.cbs)));
+      lines.push('Diferença (piloto menos referência) · IBS '+money(roundMoney(s.ibs-expected.ibs))+' · CBS '+money(roundMoney(s.cbs-expected.cbs)));
+    }else lines.push('Sem referência independente para esta operação. Confira o enquadramento e as alíquotas.');
+  });
+  return lines.join('\n');
+}
 function presentComparison(a, b, sale, sources) {
   const service = $('operation').value === 'service';
+  $('pilotReport').hidden=!(pilotKey && sale);
+  if(pilotKey && sale)$('pilotReport').textContent=previewReport([a,b],service);
   $('componentHeader').textContent = service ? 'Composição do serviço' : 'Componente (por unidade)';
   $('firstHeader').textContent = service ? 'Valor por serviço' : 'Fornecedor Simples';
   $('secondHeader').hidden = service;
@@ -1183,7 +1238,7 @@ function presentComparison(a, b, sale, sources) {
   $('engineVersion').textContent = sale
     ? 'A Artecon calcula o preço, o lucro e os valores líquidos com os créditos informados.'
     : 'O custo líquido inclui os custos adicionais e desconta os créditos informados.';
-  $('resultBadge').textContent = sale ? 'Resultado da venda' : 'Resultado da compra';
+  $('resultBadge').textContent = pilotKey && sale ? 'Teste interno' : sale ? 'Resultado da venda' : 'Resultado da compra';
   $('results').classList.add('show');
   $('results').focus({preventScroll:true});
   $('results').scrollIntoView({block:'start'});
@@ -1353,6 +1408,7 @@ async function calculate() {
           if (queries.size > 1 || !sources.length) sources.push(prefix + taxSource(result.value,taxes.state));
           completedTaxes.set(scenarios[index].price, result.value);
           scenarios[index] = saleResult(scenarios[index], taxes);
+          if(pilotKey)scenarios[index].pilotAlert=result.value.alert;
         } catch (error) {
           const detail = taxErrorMessage(error);
           failures.push(service ? detail : 'Fornecedor ' + (index ? 'regular' : 'do Simples') + ' — ' + detail);
@@ -1811,8 +1867,8 @@ $('audit').addEventListener('click', async () => {
     });
     if (version !== invoiceVersion) return;
     const taxes = taxValues(result);
-    validateFiscalResponse(result.data,item.date,fiscal);
-    message.textContent = taxSource(result,taxes.state) + ' ' + renderAudit(item,result);
+    const warning=validateFiscalResponse(result.data,item.date,fiscal,!!pilotKey);
+    message.textContent = (warning?warning+' ':'')+taxSource(result,taxes.state) + ' ' + renderAudit(item,result);
   } catch (error) {
     if (version === invoiceVersion) message.textContent = 'Recálculo pendente. ' + taxErrorMessage(error);
   } finally {
