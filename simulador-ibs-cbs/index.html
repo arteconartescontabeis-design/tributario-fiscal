@@ -511,6 +511,11 @@ summary:before{color:var(--primary)}
 <div class="tip"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9z M9 20h6 M11 23h2"/></svg><div><b>Dica da Artecon</b><p id="tipText">O menor preço de compra pode ter o maior custo final. Inclua o frete e os créditos confirmados para comparar.</p></div></div></div>
 <section class="panel" id="taxActions" hidden>
   <p role="alert" id="taxError"></p>
+  <section id="commercialOnly" hidden aria-label="Preço antes dos impostos">
+    <h3>Preço antes de IBS e CBS</h3>
+    <p id="commercialValues" style="white-space:pre-line"></p>
+    <p>Impostos e preço final pendentes. Não use o valor acima como preço final ao cliente.</p>
+  </section>
   <button id="retryTax">Tentar novamente</button>
   <button class="secondary" id="fixTax">Conferir dados da venda</button>
 </section>
@@ -659,14 +664,14 @@ function serviceScenario() {
   return {buy, ci, cc, extra, total, ...pricing};
 }
 
-function updateServiceMode() {
+function updateServiceMode(keepValue=false) {
   const labels = {
     margin:'Quanto quer ganhar? (%)',
     fixed:'Lucro desejado (R$)',
     price:'Preço do serviço antes de IBS e CBS (R$)'
   };
   $('targetLabel').textContent = labels[$('serviceMode').value];
-  $('serviceTarget').value = '';
+  if (!keepValue) $('serviceTarget').value = '';
   invalidateResult();
 }
 
@@ -1066,7 +1071,11 @@ async function requestTax(payload) {
     body:JSON.stringify(payload)
   });
   if (response.status === 429) throw Error('Limite de consultas atingido. Aguarde um minuto e tente novamente.');
-  if (response.status===503) throw Error('Cálculo fiscal temporariamente indisponível. A fonte de alíquotas ainda precisa ser validada pela Artecon.');
+  if (response.status===503) {
+    const error = new Error('Cálculo fiscal temporariamente indisponível. A fonte de alíquotas ainda precisa ser validada pela Artecon.');
+    error.name = 'TaxUnavailable';
+    throw error;
+  }
   if (!response.ok && ![400,422].includes(response.status)) throw Error(unavailable);
   const data = await response.json().catch(() => null);
   if (!response.ok) throw Error(data?.erro || data?.detail || 'Confira os dados fiscais da operação com a Artecon.');
@@ -1232,6 +1241,8 @@ function showIssues(issues) {
 function hideResult() {
   $('results').classList.remove('show');
   $('taxActions').hidden = true;
+  $('commercialOnly').hidden = true;
+  $('commercialValues').textContent = '';
   for (const id of ['rows','highlights','taxSource','taxNotice','taxError']) $(id).textContent = '';
 }
 
@@ -1279,6 +1290,20 @@ async function calculate() {
       }
       const results = await Promise.allSettled(scenarios.map(s => s && queries.get(s.price)));
       if (revision !== currentRevision) return;
+      // Somente depois da validação de campos e códigos. Não combinar resultados fiscais parciais.
+      if (results.every((result,i)=>!scenarios[i] ||
+          (result.status==='rejected' && result.reason?.name==='TaxUnavailable'))) {
+        $('commercialValues').textContent = scenarios.map((s,i)=>{
+          if(!s)return '';
+          const origem=service?'Serviço':i?'Fornecedor regular':'Fornecedor do Simples';
+          const taxa=(s.profit/s.price).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:2});
+          const lucro=s.profit<0?'Prejuízo':'Lucro';
+          return origem+' · '+money(s.price)+'\nCusto líquido '+money(s.total)+' · '+lucro+' '+money(Math.abs(s.profit))+' · Margem '+taxa;
+        }).filter(Boolean).join('\n\n');
+        $('commercialOnly').hidden=false;
+        showTaxError('O cálculo fiscal está temporariamente indisponível.');
+        return;
+      }
       results.forEach((result,index) => {
         if (!scenarios[index]) return;
         try {
@@ -1374,7 +1399,7 @@ async function completeCst(field) {
 }
 $('fixTax').addEventListener('click',showTaxHelp);
 $('retryTax').addEventListener('click',calculate);
-$('serviceMode').addEventListener('change', updateServiceMode);
+$('serviceMode').addEventListener('change', () => updateServiceMode());
 $('date').value = todayInBrazil();
 let lastService = false;
 const sharedFields = ['date','uf','municipio','rateCbs','rateIbsUf','rateIbsMun'];
@@ -1501,6 +1526,17 @@ function auditInvoiceTotals(note, items) {
     ') · Divergências (' + different + ') · Pendências (' + pending + ')';
 }
 
+// Quando falta vItem, só sugerimos o subtotal comercial dos campos do próprio item.
+function xmlUnitPrice(item) {
+  if (!(item.quantity > 0)) return null;
+  if (item.total !== null) return roundMoney(item.total/item.quantity);
+  if (item.invalidTotal || item.adjustments.some(v=>v===null)) return null;
+  const [discount,shipping,insurance,other] = item.adjustments;
+  const gross = item.amount ?? (item.unitPrice===null?null:roundMoney(item.unitPrice*item.quantity));
+  if (gross===null || discount>gross) return null;
+  return roundMoney(roundMoney(gross-discount+shipping+insurance+other)/item.quantity);
+}
+
 function readInvoice(text,display=true) {
   if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw Error('O XML contém declarações incompatíveis com NF-e.');
   const doc = new DOMParser().parseFromString(text, 'application/xml');
@@ -1525,6 +1561,8 @@ function readInvoice(text,display=true) {
       ...metadata, index, name: fieldText(product,'xProd'), ncm: fieldText(product,'NCM'),
       includeProduct: fieldText(product,'indTot'), unit: fieldText(product,'uCom'), quantity: decimal(product,'qCom'),
       amount: decimal(product,'vProd'), unitPrice: decimal(product,'vUnCom'),
+      invalidTotal: !!detail.querySelector(':scope > vItem') && decimal(detail,':scope > vItem')===null,
+      adjustments: ['vDesc','vFrete','vSeg','vOutro'].map(k=>product?.querySelector(k)?decimal(product,k):0),
       total: decimal(detail,':scope > vItem'), cst: fieldText(group,'CST'),
       classification: fieldText(group,'cClassTrib'), base: decimal(tax,'vBC'),
       ibs: decimal(tax,'vIBS'), state: decimal(tax,'gIBSUF > vIBSUF'),
@@ -1563,13 +1601,15 @@ function selectItem() {
   $('audit').disabled = false;
   $('itemMessage').textContent = '';
   $('supplier').value = item.crt === '3' ? 'REG' : ['1','4'].includes(item.crt) ? 'SN' : '';
-  const price = item.total !== null && item.quantity ? item.total / item.quantity : item.unitPrice;
+  const price = xmlUnitPrice(item);
   $('paid').value = price === null ? '' : roundMoney(price).toFixed(2).replace('.',',');
-  const origin = item.total !== null && item.quantity ? 'total do item' : 'preço comercial bruto';
+  const origin = price === null ? 'Confira os valores da nota e informe o preço pago.' :
+    item.total !== null ? 'Preço sugerido pelo total do item.' :
+    'Subtotal por unidade com desconto, frete, seguro e outras despesas do item. Confira impostos e demais ajustes antes de usar.';
   $('itemDetails').textContent = [
     (item.quantity ?? '—') + ' ' + item.unit,
     'Valor dos produtos ' + (item.amount === null ? 'ausente' : money(item.amount)),
-    'Preço sugerido pelo ' + origin
+    origin
   ].join(' · ');
 }
 
@@ -2015,7 +2055,7 @@ $('audit').addEventListener('click', async () => {
           for(const id of simulationIds()){
             if(typeof row.campos[id]==='string')$(id).value=row.campos[id];
           }
-          updateServiceMode();updateOperation();invalidateResult();offerProfile();
+          updateServiceMode(true);updateOperation();offerProfile();
           $('status').textContent='Dados recuperados. Confira a data e calcule novamente.';
           $('calc').focus();
         });
