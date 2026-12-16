@@ -327,6 +327,9 @@ summary:before{color:var(--primary)}
 #legacyCredit:not([hidden]){margin-top:10px}
 #legacyCredit>.field:not([hidden]):has(+.field[hidden]),#legacyCredit>.field[hidden]+.field{grid-column:1/-1}
 #marginGuide,#serviceGuide{grid-column:1/-1;margin:4px 0 0}
+.rateInfo{margin:12px 0;padding:12px 14px;background:#f0f7fc;border-left:3px solid #0875a8;border-radius:8px}
+#rateNote{font-size:14px;line-height:1.55;margin:0;color:#15394b}
+#legacyRule{background:transparent;color:#075a82;font-size:13px;padding:6px 0 0;min-height:30px;text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -376,12 +379,9 @@ summary:before{color:var(--primary)}
     </select>
   </div>
   <div id="legacyFields" hidden>
-    <div class="field"><label for="legacyRule">Regra de PIS e Cofins confirmada pela Artecon</label>
-      <select id="legacyRule">
-        <option value="">Confirme com a Artecon</option>
-        <option id="standardRule" value="standard">Regra geral</option>
-        <option value="custom">Outras alíquotas confirmadas</option>
-      </select>
+    <div class="rateInfo">
+      <p id="rateNote" role="status"></p>
+      <button id="legacyRule" type="button" value="standard" aria-expanded="false" aria-controls="legacyCustom">Usar outras alíquotas</button>
     </div>
     <div id="legacyCustom" class="grid two" hidden>
       <div class="field"><label for="oldPis">PIS (%)</label><input id="oldPis" inputmode="decimal"></div>
@@ -878,13 +878,29 @@ function legacyRates(){
   if($('legacyRule').value==='custom')return [num('oldPis'),num('oldCofins')];
   return $('clientTax').value==='actual'?[1.65,7.6]:[0.65,3];
 }
+function rateNotice(){
+  if($('legacyRule').value==='custom')return 'Alíquotas personalizadas de PIS e Cofins. Use os percentuais confirmados pela Artecon.';
+  const [pis,cofins]=legacyRates();
+  const pct=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+  return 'A comparação usa as alíquotas padrão de PIS ('+pct(pis)+') e Cofins ('+pct(cofins)+'), total de '+pct(pis+cofins)+'.';
+}
+$('legacyRule').addEventListener('click',()=>{
+  const rule=$('legacyRule');
+  rule.value=rule.value==='custom'?'standard':'custom';
+  $('oldPis').value=$('oldCofins').value='';
+  rule.dispatchEvent(new Event('input',{bubbles:true}));
+});
 function legacyUI(){
   $('legacyFields').hidden=!legacyActive();
-  const buy=$('operation').value==='buy',real=$('clientTax').value==='actual';
-  $('standardRule').textContent=buy&&!real?'Cumulativo · sem crédito usual de compra':
-    real?'Não cumulativo · PIS 1,65% e Cofins 7,6%':'Cumulativo · PIS 0,65% e Cofins 3%';
-  $('legacyCredit').hidden=!legacyActive()||!legacyCredits()||!$('legacyRule').value;
-  $('legacyCustom').hidden=$('legacyRule').value!=='custom';
+  const buy=$('operation').value==='buy';
+  const rule=$('legacyRule');
+  if(!legacyActive())rule.value='standard';
+  const custom=rule.value==='custom';
+  rule.textContent=custom?'Voltar às alíquotas padrão':'Usar outras alíquotas';
+  rule.setAttribute?.('aria-expanded',String(custom));
+  $('rateNote').textContent=legacyActive()?rateNotice():'';
+  $('legacyCredit').hidden=!legacyActive()||!legacyCredits();
+  $('legacyCustom').hidden=!custom;
   $('legacyHint').textContent=buy?
     (legacyCredits()?'Ao informar um preço, você poderá indicar a base do crédito anterior.':'Na regra cumulativa, em geral a compra não gera crédito de PIS e Cofins.') :
     'A comparação usa o preço antes de IBS e CBS, sem descontar créditos ou exclusões. Em caso de dúvida, consulte a Artecon.';
@@ -893,13 +909,12 @@ function legacyUI(){
 }
 function legacyIssues(issues){
   if(!legacyActive())return;
-  if(!$('legacyRule').value)issues.push(['legacyRule','a regra de PIS e Cofins aplicável']);
   if($('legacyRule').value==='custom'){
     for(const id of ['oldPis','oldCofins']){
       if(!Number.isFinite(num(id))||num(id)<0||num(id)>100)issues.push([id,'a alíquota de 0 a 100%']);
     }
   }
-  if(legacyCredits() && $('legacyRule').value){
+  if(legacyCredits()){
     for(const key of ['SN','REG']){
       const id='old'+key;
       if($('buy'+key).value.trim() && (!Number.isFinite(num(id))||num(id)<0||num(id)>num('buy'+key)))
@@ -918,7 +933,7 @@ function legacyReport(scenarios,sale,service){
   const year=$('date').value.slice(0,4),transition=year==='2026';
   const regime=$('clientTax').value==='actual'?'Lucro Real':'Lucro Presumido';
   const rates=legacyRates(),fmt=x=>x.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%';
-  const lines=[regime+' · '+year+' · Estimativa da Artecon'];
+  const lines=[regime+' · '+year+' · Estimativa da Artecon',rateNotice()];
   if(!sale&&!legacyCredits())lines.push('Regra cumulativa geral. Crédito de compra de PIS e Cofins de R$ 0,00. O regime do cliente não determina os impostos do fornecedor.');
   scenarios.forEach((s,i)=>{
     if(!s)return;
@@ -1696,7 +1711,8 @@ document.addEventListener('input', event => {
   const id = event.target.id;
   if (id === 'term') return;
   if(id==='clientTax'||id==='date'){
-    $('legacyRule').value=$('periodCompare').value='';
+    $('legacyRule').value='standard';
+    $('periodCompare').value='';
     for(const k of ['oldPaid','oldDue','oldPis','oldCofins'])$(k).value='';
   }
   if(['clientTax','date','legacyRule','product','purchaseMode','invoice'].includes(id))$('oldSN').value=$('oldREG').value='';
@@ -1762,7 +1778,8 @@ $('operation').addEventListener('change', () => {
     $('purchaseMode').value=$('purchaseBase').value='';
     for(const id of ['cst','cclass','rateCbs','rateIbsUf','rateIbsMun'])$(id).value='';
   }
-  $('legacyRule').value=$('oldSN').value=$('oldREG').value='';
+  $('legacyRule').value='standard';
+  $('oldSN').value=$('oldREG').value='';
   $('oldPis').value=$('oldCofins').value='';
   if (lastService !== service) {
     savedFields.set(lastService,{date:$('date').value,values:sharedFields.map(id => $(id).value)});
@@ -2590,13 +2607,12 @@ $('audit').addEventListener('click', async () => {
     const purchase=purchaseTax(), fiscal=service||sale||purchase;
     const compare=legacyActive(), custom=compare&&$('legacyRule').value==='custom';
     mark('date',true);
-    mark('legacyRule',compare);
     for(const id of ['oldPis','oldCofins'])mark(id,custom);
     for(const id of ['oldPaid','oldDue'])mark(id,compare&&periodActive());
     let anyBase=false;
     for(const key of ['SN','REG']){
       const quoted=!!$('buy'+key).value.trim();
-      const required=compare && legacyCredits() && !!$('legacyRule').value && quoted;
+      const required=compare && legacyCredits() && quoted;
       const id='old'+key;
       mark(id,required);
       $(id).closest('.field').hidden=!required;
