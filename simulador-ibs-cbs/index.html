@@ -319,6 +319,14 @@ summary:before{color:var(--primary)}
 #legacyFields .field,#periodOptions{margin-top:10px}
 #legacyDetails{margin-top:12px;border:1px solid #d4dce4;border-radius:12px;background:#f7fafc;padding:12px;color:#182e45}
 #legacyText{overflow-wrap:anywhere;margin-bottom:0}
+
+.mustFill::after{content:" *";color:#b31521;font-size:1.12em;font-weight:800}
+.requiredNote{margin:0 0 12px;font-size:13px;color:#4b505c}
+.requiredNote b{color:#b31521;font-size:16px}
+#oldBaseHelp{margin-top:12px}
+#legacyCredit:not([hidden]){margin-top:10px}
+#legacyCredit>.field:not([hidden]):has(+.field[hidden]),#legacyCredit>.field[hidden]+.field{grid-column:1/-1}
+#marginGuide,#serviceGuide{grid-column:1/-1;margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -343,11 +351,12 @@ summary:before{color:var(--primary)}
 <main class="wrap">
 <p id="pilotInfo" hidden><b>Teste interno · Artecon</b> — Use dados fictícios. Os valores vêm do piloto da Receita e podem divergir das regras vigentes. Não use para cobrança ou recolhimento. <a href="./">Sair do teste</a></p>
 <div id="assistance" class="actions"><button class="secondary" id="openNotes" aria-haspopup="dialog">Minhas notas</button><button class="secondary" id="openHistory" aria-haspopup="dialog">Histórico</button><button class="secondary" id="askSupport" aria-haspopup="dialog">Solicitar ajuda à Artecon</button><span id="sharingState" role="status"></span><button id="stopShare" hidden>Encerrar compartilhamento</button></div>
-<div class="heading"><div><h1>Simulador de <span>IBS e CBS</span></h1><p>Compare fornecedores ou calcule o preço de venda com a margem desejada.</p></div>
+<div class="heading"><div><h1>Simulador de <span>IBS e CBS</span></h1><p>Compare preços de compra ou calcule por quanto vender.</p></div>
 <button id="restart" aria-label="Limpar e recalcular" title="Limpar e recalcular" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4v6h6 M4 10a8 8 0 1 1 1 7"/></svg><span>Limpar e recalcular</span></button></div>
 <div class="layout"><div class="workspace">
 <div class="panel">
   <h2 id="modeTitle"><span class="stage">1</span>O que deseja simular?</h2>
+  <p class="requiredNote"><b aria-hidden="true">*</b> Preenchimento obrigatório</p>
   <div class="modes" role="group" aria-labelledby="modeTitle"><button data-mode="buy" aria-pressed="false"><svg width="25" height="25" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18v14H3z M8 6V3h8v3 M8 10a4 4 0 0 0 8 0"/></svg><b>Comparar compras</b><small>Custo por fornecedor</small></button><button data-mode="sell" aria-pressed="false"><svg width="25" height="25" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 2l10 5v10l-10 5-10-5V7z M2 7l10 5 10-5 M12 12v10 M7 4.5l10 5"/></svg><b>Vender produto</b><small>Preço por unidade</small></button><button data-mode="service" aria-pressed="false"><svg width="25" height="25" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 7h20v14H2z M8 7V3h8v4 M2 12q10 4 20 0 M12 13v3"/></svg><b>Prestar serviço</b><small>Preço por serviço</small></button></div>
   <select id="operation" hidden aria-label="Operação">
     <option value="buy">Comparar compras</option>
@@ -359,15 +368,15 @@ summary:before{color:var(--primary)}
   <small id="dateHelp"></small></div>
 <section id="legacyOptions">
   <div class="field">
-    <label for="clientTax">Regime tributário do cliente</label>
+    <label for="clientTax">Regime tributário do cliente <em>(opcional)</em></label>
     <select id="clientTax">
-      <option value="">Selecione para comparar PIS e Cofins</option>
+      <option value="">Sem comparação de PIS e Cofins</option>
       <option value="presumed">Lucro Presumido</option>
       <option value="actual">Lucro Real</option>
     </select>
   </div>
   <div id="legacyFields" hidden>
-    <div class="field"><label for="legacyRule">Qual regra de PIS e Cofins se aplica?</label>
+    <div class="field"><label for="legacyRule">Regra de PIS e Cofins confirmada pela Artecon</label>
       <select id="legacyRule">
         <option value="">Confirme com a Artecon</option>
         <option id="standardRule" value="standard">Regra geral</option>
@@ -379,13 +388,9 @@ summary:before{color:var(--primary)}
       <div class="field"><label for="oldCofins">Cofins (%)</label><input id="oldCofins" inputmode="decimal"></div>
     </div>
     <p class="hint" id="legacyHint"></p>
-    <div class="grid two" id="legacyCredit" hidden>
-      <div class="field"><label for="oldSN">Base de crédito anterior · Simples (R$)</label><input id="oldSN" inputmode="decimal" placeholder="0 se não houver"></div>
-      <div class="field"><label for="oldREG">Base de crédito anterior · Regular (R$)</label><input id="oldREG" inputmode="decimal" placeholder="0 se não houver"></div>
-    </div>
     <div id="periodOptions" hidden>
       <label for="periodCompare">Compensação em 2026</label>
-      <select id="periodCompare"><option value="">Apenas explicar a regra</option><option value="yes">Simular o período de apuração</option></select>
+      <select id="periodCompare"><option value="">Ver apenas a explicação</option><option value="yes">Calcular a compensação do período</option></select>
       <div id="periodInputs" hidden>
         <p class="hint">Use totais da empresa no mesmo período, após créditos, antes desta compensação. Digite 0 quando não houver valor.</p>
         <div class="grid two">
@@ -398,13 +403,13 @@ summary:before{color:var(--primary)}
 </section>
 
 </div>
-<p id="onlineNotice" class="bar info" role="status" hidden>Você pode comparar compras e conferir os totais do XML. O cálculo de IBS e CBS nas vendas e o recálculo fiscal das notas estão temporariamente indisponíveis enquanto a Artecon valida as alíquotas da Receita.</p>
+<p id="onlineNotice" class="bar info" role="status" hidden>Você pode comparar compras e conferir notas. O cálculo de IBS e CBS e o recálculo das notas estão em validação.</p>
 <section class="panel" data-service hidden>
 
   <h2><span class="stage">2</span>Qual é o serviço?</h2>
-  <p class="hint">Some o que gastou em mão de obra, materiais e outras despesas deste serviço.</p>
+  <p class="hint">Some mão de obra e materiais. Se não houver custo, digite 0.</p>
   <div class="grid two">
-    <div class="field"><label for="serviceName">Nome do serviço <em>(opcional)</em></label><div class="namebar"><input id="serviceName" maxlength="150" placeholder="Ex.: manutenção de equipamentos" autocomplete="off" aria-controls="serviceNameList"><button type="button" class="secondary" id="serviceNameAll" aria-expanded="false" aria-controls="serviceNameList">Ver lista</button></div>
+    <div class="field"><label for="serviceName">Nome do serviço <em>(opcional)</em></label><div class="namebar"><input id="serviceName" maxlength="150" placeholder="Ex.: contabilidade" autocomplete="off" aria-controls="serviceNameList"><button type="button" class="secondary" id="serviceNameAll" aria-expanded="false" aria-controls="serviceNameList">Ver lista</button></div>
     <div id="serviceNameList" hidden><small role="status"></small><div class="nameitems"></div></div></div>
     <div class="field"><label for="serviceMode">Como deseja calcular?</label>
       <select id="serviceMode"><option value="margin">Quero ganhar uma porcentagem</option><option value="fixed">Quero ganhar um valor em reais</option><option value="price">Usar preço já definido</option></select>
@@ -412,13 +417,14 @@ summary:before{color:var(--primary)}
   </div>
   <h2 style="margin-top:22px"><span class="stage">3</span>Custos e preço do serviço</h2>
   <div class="grid two">
-    <div class="field"><label for="serviceCost">Quanto custa fazer o serviço? (R$)</label><div class="currency"><span aria-hidden="true">R$</span><input id="serviceCost" inputmode="decimal" placeholder="0,00"></div></div>
+    <div class="field"><label for="serviceCost">Custo do serviço (R$)</label><div class="currency"><span aria-hidden="true">R$</span><input id="serviceCost" inputmode="decimal" placeholder="0,00"></div></div>
     <div class="field"><label for="serviceTarget" id="targetLabel">Quanto quer ganhar? (%)</label><input id="serviceTarget" inputmode="decimal"></div>
+    <p class="hint" id="serviceGuide">Com margem de 20%, sobram R$ 20 de cada R$ 100 de venda antes de IBS e CBS.</p>
   </div><details><summary>Outras despesas e créditos (opcional)</summary><div class="grid two">
     <div class="field"><label for="serviceCostType">Custos adicionais</label><select id="serviceCostType"><option value="fixed">Valor em reais</option><option value="percent">Percentual dos custos diretos</option></select></div>
     <div class="field"><label for="serviceExtra">Custo adicional (R$ ou %)</label><input id="serviceExtra" inputmode="decimal" value="0"></div>
-    <div class="field"><label for="creditServiceIbs">Crédito elegível de IBS (R$)</label><input id="creditServiceIbs" inputmode="decimal" value="0,00"></div>
-    <div class="field"><label for="creditServiceCbs">Crédito elegível de CBS (R$)</label><input id="creditServiceCbs" inputmode="decimal" value="0,00"></div>
+    <div class="field"><label for="creditServiceIbs">Crédito confirmado de IBS (R$)</label><input id="creditServiceIbs" inputmode="decimal" value="0,00"></div>
+    <div class="field"><label for="creditServiceCbs">Crédito confirmado de CBS (R$)</label><input id="creditServiceCbs" inputmode="decimal" value="0,00"></div>
   </div>
 <p class="hint">Desconte apenas os créditos que a Artecon confirmou.</p></details>
 </section>
@@ -428,7 +434,7 @@ summary:before{color:var(--primary)}
   <div class="grid two">
     <div class="field">
       <label for="product">Nome do produto <em>(opcional)</em></label>
-      <div class="namebar"><input id="product" maxlength="150" placeholder="Ex.: cadeira de escritório" autocomplete="off" aria-controls="productList"><button type="button" class="secondary" id="productAll" aria-expanded="false" aria-controls="productList">Ver lista</button></div>
+      <div class="namebar"><input id="product" maxlength="150" placeholder="Ex.: cadeira" autocomplete="off" aria-controls="productList"><button type="button" class="secondary" id="productAll" aria-expanded="false" aria-controls="productList">Ver lista</button></div>
     <div id="productList" hidden><small role="status"></small><div class="nameitems"></div></div>
     </div>
     <div class="field">
@@ -446,15 +452,15 @@ summary:before{color:var(--primary)}
       </table></div>
       <p class="fine">A diferença mostra a soma dos itens menos o total declarado. Campos ausentes ficam pendentes. Selecione um item abaixo para conferir a tributação com a Receita.</p>
     </details>
-    <div class="field"><label for="item">Selecione um produto da nota</label><select id="item"></select></div>
+    <div class="field"><label for="item">Escolha o produto da nota</label><select id="item"></select></div>
     <p id="itemDetails"></p>
     <div class="grid two">
-      <div class="field"><label for="supplier">Usar como compra de</label>
+      <div class="field"><label for="supplier">Quem vendeu o produto?</label>
         <select id="supplier"><option value="">Selecione o fornecedor</option><option value="SN">Simples Nacional</option><option value="REG">Regime regular</option></select>
       </div>
       <div class="field"><label for="paid">Preço pago por unidade (R$)</label><input id="paid" inputmode="decimal"></div>
     </div>
-    <p class="hint">Confira se o preço já inclui frete, descontos e impostos.</p>
+    <p class="hint">Para usar o preço da nota, confirme o fornecedor e o valor com frete, descontos e impostos.</p>
     <div class="actions">
       <button id="useItem">Usar preço de compra</button>
       <button data-sale hidden id="reference" class="secondary">Usar como venda anterior</button>
@@ -476,12 +482,17 @@ summary:before{color:var(--primary)}
 </section>
 
 <section class="panel">
-  <h2><span class="stage">3</span>Quanto você paga por unidade?</h2>
-  <p class="hint">Informe um preço ou os dois para comparar os fornecedores.</p>
-  <div class="grid two">
-    <div class="field"><label for="buySN">Simples Nacional<span class="sr"> em reais</span></label><div class="currency"><span aria-hidden="true">R$</span><input id="buySN" inputmode="decimal" placeholder="0,00"></div></div>
-    <div class="field"><label for="buyREG">Regime regular<span class="sr"> em reais</span></label><div class="currency"><span aria-hidden="true">R$</span><input id="buyREG" inputmode="decimal" placeholder="0,00"></div></div>
+  <h2><span class="stage">3</span>Quanto custa cada unidade?</h2>
+  <p class="hint"><span id="priceRule" class="mustFill">Informe pelo menos um preço</span>. Para comparar, preencha os dois.</p>
+  <div class="grid two" role="group" aria-labelledby="priceRule">
+    <div class="field"><label for="buySN">Simples Nacional<span class="sr"> em reais</span></label><div class="currency"><span aria-hidden="true">R$</span><input id="buySN" aria-describedby="priceRule" inputmode="decimal" placeholder="0,00"></div></div>
+    <div class="field"><label for="buyREG">Regime regular<span class="sr"> em reais</span></label><div class="currency"><span aria-hidden="true">R$</span><input id="buyREG" aria-describedby="priceRule" inputmode="decimal" placeholder="0,00"></div></div>
   </div>
+  <p id="oldBaseHelp" class="hint" hidden>Para comparar PIS e Cofins, informe o valor por unidade que dava direito a crédito. Se não havia crédito, digite 0.</p>
+    <div class="grid two" id="legacyCredit" hidden>
+      <div class="field"><label for="oldSN">Base para crédito · Simples (R$)</label><input id="oldSN" inputmode="decimal" placeholder="0 se não houver"></div>
+      <div class="field"><label for="oldREG">Base para crédito · Regular (R$)</label><input id="oldREG" inputmode="decimal" placeholder="0 se não houver"></div>
+    </div>
   <div class="field" id="purchaseBox" hidden>
     <label for="purchaseMode">IBS e CBS do fornecedor regular</label>
     <select id="purchaseMode">
@@ -508,6 +519,7 @@ summary:before{color:var(--primary)}
   </details>
   <div class="grid two">
 <div class="field" data-sale hidden><label for="marginType">Como quer definir o lucro?</label><select id="marginType"><option value="percent">Percentual</option><option value="fixed">Valor em reais por unidade</option></select></div><div class="field" data-sale hidden><label for="marginVal">Quanto quer ganhar?</label><input id="marginVal" inputmode="decimal" placeholder="Ex.: 20"></div>
+    <p class="hint" id="marginGuide" hidden>Com margem de 20%, sobram R$ 20 de cada R$ 100 de venda antes de IBS e CBS.</p>
  </div>
 </section></div>
 <section class="panel" id="taxPanel" hidden>
@@ -522,17 +534,17 @@ summary:before{color:var(--primary)}
   <details id="fiscal"><summary id="fiscalSummary">Dados fiscais da venda</summary>
   <div class="grid destination">
 
- <div class="field"><label for="uf">UF da operação</label><select id="uf"><option value="">Selecione</option><option value="SP">SP</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>TO</option></select></div>
+ <div class="field"><label for="uf">Estado da operação (UF)</label><select id="uf"><option value="">Selecione</option><option value="SP">SP</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>TO</option></select></div>
   </div>
   <div class="grid goodsTax" data-goods hidden>
- <div class="field" data-goods><label for="ncm">NCM do produto</label><input id="ncm" inputmode="numeric" maxlength="8" placeholder="8 dígitos"></div>
+ <div class="field" data-goods><label for="ncm">Código do produto (NCM)</label><input id="ncm" inputmode="numeric" maxlength="8" placeholder="8 dígitos"></div>
  <div class="field" data-goods><label for="tipo">Tipo de documento</label><select id="tipo"><option value="55">NF-e (55)</option><option value="65">NFC-e (65)</option></select></div>
   </div>
-  <p class="hint">Escolha nas tabelas da Receita a regra confirmada pela Artecon para esta venda.</p>
+  <p class="hint">Busque pelo nome ou código. Use a tributação confirmada pela Artecon.</p>
   <div class="actions lookups">
-    <button class="secondary" id="findCity"><span>Município</span><strong id="findCityValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
-    <button class="secondary" data-service hidden id="findNbs"><span>Serviço (NBS)</span><strong id="findNbsValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
-    <button class="secondary" id="findClass"><span>Tributação (CST e cClassTrib)</span><strong id="findClassValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+    <button class="secondary" id="findCity"><span class="mustFill">Município<span class="sr"> obrigatório</span></span><strong id="findCityValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+    <button class="secondary" data-service hidden id="findNbs"><span class="mustFill">Serviço (NBS)<span class="sr"> obrigatório</span></span><strong id="findNbsValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+    <button class="secondary" id="findClass"><span class="mustFill">Tributação (CST e cClassTrib)<span class="sr"> obrigatório</span></span><strong id="findClassValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
   </div>
   <div id="lookup" hidden>
     <label id="searchLabel" for="term"></label>
@@ -542,7 +554,7 @@ summary:before{color:var(--primary)}
     <button class="secondary" id="closeLookup">Fechar busca</button>
   </div>
   <p id="codeStatus" role="status"></p>
-  <details id="manual"><summary>Ver ou digitar códigos fiscais</summary>
+  <details id="manual"><summary>Já sabe os códigos? Digite aqui</summary>
   <div class="grid">
  <div class="field"><label for="municipio">Município (código IBGE)</label><input id="municipio" inputmode="numeric"  maxlength="7" placeholder="Ex.: 3550308"></div>
  <div class="field" data-service hidden><label for="nbs">NBS do serviço</label><input id="nbs" inputmode="numeric" maxlength="13" placeholder="9 dígitos"></div>
@@ -551,7 +563,7 @@ summary:before{color:var(--primary)}
  <div class="field" data-goods><label for="cclass">cClassTrib</label><input id="cclass" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div>
  <div class="field" data-goods><label for="cst">CST IBS/CBS</label><input id="cst" inputmode="numeric" maxlength="3" placeholder="3 dígitos"></div>
  </div></details>
- <details id="rates" class="collapsible" open><summary>Alíquotas para 2027 em diante</summary><div class="advanced grid two"><div class="field"><label for="rateCbs">CBS nominal (%)</label><input id="rateCbs" type="number" min="0" max="100" step="0.01" placeholder="Ex.: 8,8"></div><div class="field"><label for="rateIbsUf">IBS estadual nominal (%)</label><input id="rateIbsUf" type="number" min="0" max="100" step="0.01" placeholder="Ex.: 0,1"></div><div class="field"><label for="rateIbsMun">IBS municipal nominal (%)</label><input id="rateIbsMun" type="number" min="0" max="100" step="0.01" placeholder="Ex.: 0,0"></div><p class="hint">A API oficial exige estas alíquotas para 2027 em diante. Quando informadas, o próprio motor pode marcar o cálculo como simulado. Use apenas parâmetros validados pela Artecon.</p></div></details>
+ <details id="rates" class="collapsible" open><summary>Alíquotas para 2027 em diante</summary><div class="advanced grid two"><div class="field"><label for="rateCbs">CBS nominal (%)</label><input id="rateCbs" type="number" min="0" max="100" step="0.01" placeholder="Informe a taxa"></div><div class="field"><label for="rateIbsUf">IBS estadual nominal (%)</label><input id="rateIbsUf" type="number" min="0" max="100" step="0.01" placeholder="Informe a taxa"></div><div class="field"><label for="rateIbsMun">IBS municipal nominal (%)</label><input id="rateIbsMun" type="number" min="0" max="100" step="0.01" placeholder="Informe a taxa"></div><p class="hint">A partir de 2027, preencha os três percentuais confirmados pela Artecon, inclusive quando forem zero. O resultado é uma simulação.</p></div></details>
 <details id="saveTemplate"><summary>Salvar dados para a próxima venda</summary><p class="hint">Guarde o nome e os dados fiscais confirmados para repetir esta venda. Isso substitui o último modelo deste tipo de venda e ano neste navegador.</p>
 <button id="saveProfile" class="secondary">Salvar neste navegador</button></details>
 </details></section>
@@ -755,7 +767,7 @@ function serviceScenario() {
 
 function updateServiceMode(keepValue=false) {
   const labels = {
-    margin:'Quanto quer ganhar? (%)',
+    margin:'Margem desejada (%)',
     fixed:'Lucro desejado (R$)',
     price:'Preço do serviço antes de IBS e CBS (R$)'
   };
@@ -871,11 +883,11 @@ function legacyUI(){
   const buy=$('operation').value==='buy',real=$('clientTax').value==='actual';
   $('standardRule').textContent=buy&&!real?'Cumulativo · sem crédito usual de compra':
     real?'Não cumulativo · PIS 1,65% e Cofins 7,6%':'Cumulativo · PIS 0,65% e Cofins 3%';
-  $('legacyCredit').hidden=!legacyCredits();
+  $('legacyCredit').hidden=!legacyActive()||!legacyCredits()||!$('legacyRule').value;
   $('legacyCustom').hidden=$('legacyRule').value!=='custom';
   $('legacyHint').textContent=buy?
-    (legacyCredits()?'Informe a base por unidade com direito a crédito no regime anterior para cada preço preenchido. O regime do fornecedor não confirma o crédito.':'Na compra, comparamos os créditos do cliente. No regime cumulativo, a regra geral é não descontar créditos de compra.') :
-    'Comparação sobre o mesmo preço de venda antes de IBS e CBS, sem exclusões ou créditos. Para operações especiais, confirme a base e a regra com a Artecon.';
+    (legacyCredits()?'Ao informar um preço, você poderá indicar a base do crédito anterior.':'Na regra cumulativa, em geral a compra não gera crédito de PIS e Cofins.') :
+    'A comparação usa o preço antes de IBS e CBS, sem descontar créditos ou exclusões. Em caso de dúvida, consulte a Artecon.';
   $('periodOptions').hidden=!$('date').value.startsWith('2026-');
   $('periodInputs').hidden=!periodActive();
 }
@@ -952,11 +964,11 @@ function fiscalHint() {
   $('date').dataset.year = $('date').value.slice(0,4);
 
   $('dateHelp').textContent=purchaseTax()?'Use a data da compra. Para 2027 em diante, preencha as alíquotas nos dados fiscais.':$('operation').value==='buy'?'A compra usa os créditos informados. Para a nota, vale a data do XML.':
-    $('date').value>='2027-01-01'?'Informe as alíquotas confirmadas pela Artecon nos dados fiscais.':'Use a data prevista da venda para consultar as regras fiscais.';
+    $('date').value>='2027-01-01'?'Informe as alíquotas confirmadas pela Artecon nos dados fiscais.':'Use a data prevista para a venda.';
   $('rates').hidden = $('date').value < '2027-01-01';
   $('fiscalInfo').textContent = purchaseTax()?'Informe o destino e a classificação da compra. O imposto do piloto não vira crédito automaticamente.':readyForTax(service)
     ? 'Simulação para ' + $('uf').value + ' em ' + $('date').value.split('-').reverse().join('/') + '. Confira se a operação e o destino são os mesmos.'
-    : 'Informe a data da venda e o local de incidência. O simulador considera o regime regular.';
+    : 'Informe onde o imposto se aplica. A simulação considera o regime regular.';
   const ctx = fiscalContext();
   const values = [
     ['findCity',ctx.uf+'|'+$('municipio').value.trim(),$('municipio').value.trim()],
@@ -1479,7 +1491,8 @@ function inputIssues() {
 function clearIssues() {
   document.querySelectorAll('[aria-invalid="true"]').forEach(field => {
     field.removeAttribute('aria-invalid');
-    field.removeAttribute('aria-describedby');
+    if(field.id==='buySN'||field.id==='buyREG')field.setAttribute('aria-describedby','priceRule');
+    else field.removeAttribute('aria-describedby');
     $(field.id+'Error').remove();
   });
 }
@@ -2561,6 +2574,54 @@ $('audit').addEventListener('click', async () => {
     $('operation').addEventListener('change',close);
     $('confirmNew').addEventListener('click',close);
   }
+})();
+</script>
+<script>
+(() => {
+  // A sinalização acompanha as regras existentes sem acrescentar validações ao formulário.
+  const labels = new Map(Array.from(document.querySelectorAll('label[for]'), l=>[l.htmlFor,l]));
+  function mark(id, needed) {
+    labels.get(id).classList.toggle('mustFill',!!needed);
+    if(needed) $(id).setAttribute('aria-required','true');
+    else $(id).removeAttribute('aria-required');
+  }
+  function refreshFields(){
+    const mode=$('operation').value, service=mode==='service', sale=mode==='sell';
+    const purchase=purchaseTax(), fiscal=service||sale||purchase;
+    const compare=legacyActive(), custom=compare&&$('legacyRule').value==='custom';
+    mark('date',true);
+    mark('legacyRule',compare);
+    for(const id of ['oldPis','oldCofins'])mark(id,custom);
+    for(const id of ['oldPaid','oldDue'])mark(id,compare&&periodActive());
+    let anyBase=false;
+    for(const key of ['SN','REG']){
+      const quoted=!!$('buy'+key).value.trim();
+      const required=compare && legacyCredits() && !!$('legacyRule').value && quoted;
+      const id='old'+key;
+      mark(id,required);
+      $(id).closest('.field').hidden=!required;
+      anyBase ||= required;
+      mark('buy'+key,!service && ((purchase && key==='REG') || num('credit'+key+'ibs')>0 || num('credit'+key+'cbs')>0));
+    }
+    $('oldBaseHelp').hidden=!anyBase;
+    mark('purchaseMode',pilotKey && mode==='buy' && ($('buyREG').value.trim() || purchase));
+    mark('purchaseBase',purchase && $('purchaseMode').value==='included');
+    mark('marginVal',sale);
+    for(const id of ['serviceCost','serviceTarget','serviceClass','serviceCst','nbs'])mark(id,service);
+    for(const id of ['uf','municipio'])mark(id,fiscal);
+    for(const id of ['ncm','cst','cclass','tipo'])mark(id,sale||purchase);
+    for(const id of ['rateCbs','rateIbsUf','rateIbsMun'])mark(id,fiscal&&$('date').value>='2027-01-01');
+    for(const id of ['item','supplier','paid'])mark(id,!$('invoicePanel').hidden && !service);
+    for(const id of ['supportEmail','supportPassword'])mark(id,true);
+    labels.get('marginVal').textContent=$('marginType').value==='percent'?'Margem desejada (%)':'Lucro por unidade (R$)';
+    labels.get('costVal').textContent=$('costType').value==='percent'?'Despesas sobre a compra (%)':'Despesas por unidade (R$)';
+    labels.get('serviceExtra').textContent=$('serviceCostType').value==='percent'?'Despesas sobre o custo (%)':'Despesas adicionais (R$)';
+    $('marginGuide').hidden=!sale||$('marginType').value!=='percent';
+    $('serviceGuide').hidden=$('serviceMode').value!=='margin';
+  }
+  for(const event of ['input','change','click'])document.addEventListener(event,refreshFields);
+  new MutationObserver(refreshFields).observe($('invoicePanel'),{attributes:true,attributeFilter:['hidden']});
+  refreshFields();
 })();
 </script>
 </body>
