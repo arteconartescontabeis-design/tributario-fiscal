@@ -357,20 +357,20 @@ summary:before{color:var(--primary)}
   <div class="field" id="simulationDate"><label for="date">Data da simulação</label>
   <input id="date" type="date" required min="2026-01-01">
   <small id="dateHelp"></small></div>
-<section id="legacyOptions" hidden>
+<section id="legacyOptions">
   <div class="field">
-    <label for="clientTax">Regime do cliente · PIS e Cofins</label>
+    <label for="clientTax">Regime tributário do cliente</label>
     <select id="clientTax">
-      <option value="">Sem comparação de PIS e Cofins</option>
+      <option value="">Selecione para comparar PIS e Cofins</option>
       <option value="presumed">Lucro Presumido</option>
       <option value="actual">Lucro Real</option>
     </select>
   </div>
   <div id="legacyFields" hidden>
-    <div class="field"><label for="legacyRule">Qual regra se aplica à operação anterior?</label>
+    <div class="field"><label for="legacyRule">Qual regra de PIS e Cofins se aplica?</label>
       <select id="legacyRule">
         <option value="">Confirme com a Artecon</option>
-        <option value="standard">Regra geral</option>
+        <option id="standardRule" value="standard">Regra geral</option>
         <option value="custom">Outras alíquotas confirmadas</option>
       </select>
     </div>
@@ -598,6 +598,7 @@ summary:before{color:var(--primary)}
   <section id="commercialOnly" hidden aria-label="Preço antes dos impostos">
     <h3>Preço antes de IBS e CBS</h3>
     <p id="commercialValues" style="white-space:pre-line"></p>
+    <details id="pendingLegacy" hidden><summary>PIS e Cofins · estimativa da Artecon</summary><p id="pendingLegacyText" class="memory"></p></details>
     <details id="commercialDetail"><summary>Detalhar cálculo</summary><p class="memory" id="pendingMemory"></p></details>
     <p>Impostos e preço final pendentes. Não use o valor acima como preço final ao cliente.</p>
   </section>
@@ -853,7 +854,7 @@ function showTaxHelp() {
 }
 
 function legacyActive(){
-  return !!pilotKey && ['presumed','actual'].includes($('clientTax').value);
+  return ['presumed','actual'].includes($('clientTax').value);
 }
 function legacyCredits(){
   return $('operation').value==='buy' && ($('clientTax').value==='actual'||$('legacyRule').value==='custom');
@@ -866,11 +867,9 @@ function legacyRates(){
   return $('clientTax').value==='actual'?[1.65,7.6]:[0.65,3];
 }
 function legacyUI(){
-  if(!pilotKey)return;
-  $('legacyOptions').hidden=false;
   $('legacyFields').hidden=!legacyActive();
   const buy=$('operation').value==='buy',real=$('clientTax').value==='actual';
-  $('legacyRule').options[1].textContent=buy&&!real?'Cumulativo · sem crédito usual de compra':
+  $('standardRule').textContent=buy&&!real?'Cumulativo · sem crédito usual de compra':
     real?'Não cumulativo · PIS 1,65% e Cofins 7,6%':'Cumulativo · PIS 0,65% e Cofins 3%';
   $('legacyCredit').hidden=!legacyCredits();
   $('legacyCustom').hidden=$('legacyRule').value!=='custom';
@@ -1417,7 +1416,7 @@ function presentComparison(a, b, sale, sources) {
   } else messages.push('Preencha o preço do segundo fornecedor para comparar.');
   $('taxNotice').hidden = !messages.length;
   $('taxNotice').textContent = messages.join(' ');
-  if(!sale&&!purchase){$('taxNotice').hidden=false;$('taxNotice').textContent+=' Comparação de preços finais. Nenhum imposto foi calculado. Para tributar a revenda, escolha Vender produto.';}
+  if(!sale&&!purchase){$('taxNotice').hidden=false;$('taxNotice').textContent+=' Comparação de preços finais. IBS e CBS da compra não foram calculados. Para tributar a revenda, escolha Vender produto.';}
   $('taxSource').hidden = !sale&&!purchase;
   $('taxSource').textContent = sources.join(' ');
   $('engineVersion').textContent = sale
@@ -1508,6 +1507,8 @@ function showIssues(issues) {
 let confirmedPurchasePrice=null;
 function hideResult() {
   confirmedPurchasePrice=null;
+  $('pendingLegacy').hidden=true;
+  $('pendingLegacyText').textContent='';
   $('legacyDetails').hidden=true;
   $('legacyText').textContent='';
   $('results').classList.remove('show');
@@ -1612,10 +1613,15 @@ async function calculate() {
           const lucro=s.profit<0?'Prejuízo':'Lucro';
           return origem+' · '+money(s.price)+'\nCusto líquido '+money(s.total)+' · '+lucro+' '+money(Math.abs(s.profit))+' · Margem '+taxa;
         }).filter(Boolean).join('\n\n');
+        if(legacyActive()){
+          $('pendingLegacyText').textContent=legacyReport(scenarios,sale,service);
+          $('pendingLegacy').hidden=false;
+          $('pendingLegacy').open=true;
+        }
         $('commercialDetail').open=false;
         $('pendingMemory').textContent=calculationMemory(scenarios,sale,service);
         $('commercialOnly').hidden=false;
-        showTaxError('O cálculo fiscal está temporariamente indisponível.');
+        showTaxError('O cálculo de IBS e CBS está temporariamente indisponível.');
         return;
       }
       results.forEach((result,index) => {
@@ -1676,15 +1682,13 @@ document.addEventListener('focusin', event => {
 document.addEventListener('input', event => {
   const id = event.target.id;
   if (id === 'term') return;
-  if(pilotKey){
-    if(id==='clientTax'||id==='date'){
-      $('legacyRule').value=$('periodCompare').value='';
-      for(const k of ['oldPaid','oldDue','oldPis','oldCofins'])$(k).value='';
-    }
-    if(['clientTax','date','legacyRule','product','purchaseMode','invoice'].includes(id))$('oldSN').value=$('oldREG').value='';
-    if(id==='buySN'||id==='buyREG')$('old'+id.slice(3)).value='';
-    if(['clientTax','legacyRule','periodCompare'].includes(id))legacyUI();
+  if(id==='clientTax'||id==='date'){
+    $('legacyRule').value=$('periodCompare').value='';
+    for(const k of ['oldPaid','oldDue','oldPis','oldCofins'])$(k).value='';
   }
+  if(['clientTax','date','legacyRule','product','purchaseMode','invoice'].includes(id))$('oldSN').value=$('oldREG').value='';
+  if(id==='buySN'||id==='buyREG')$('old'+id.slice(3)).value='';
+  if(['clientTax','legacyRule','periodCompare'].includes(id))legacyUI();
   if (id === 'uf') $('municipio').value = '';
   if (id === 'serviceClass') $('serviceCst').value = '';
   if (id === 'cclass') $('cst').value = '';
@@ -1745,10 +1749,8 @@ $('operation').addEventListener('change', () => {
     $('purchaseMode').value=$('purchaseBase').value='';
     for(const id of ['cst','cclass','rateCbs','rateIbsUf','rateIbsMun'])$(id).value='';
   }
-  if(pilotKey){
-    $('legacyRule').value=$('oldSN').value=$('oldREG').value='';
-    $('oldPis').value=$('oldCofins').value='';
-  }
+  $('legacyRule').value=$('oldSN').value=$('oldREG').value='';
+  $('oldPis').value=$('oldCofins').value='';
   if (lastService !== service) {
     savedFields.set(lastService,{date:$('date').value,values:sharedFields.map(id => $(id).value)});
     sharedFields.forEach((id,i) => {
