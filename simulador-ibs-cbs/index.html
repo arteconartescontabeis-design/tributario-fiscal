@@ -315,6 +315,10 @@ summary:before{color:var(--primary)}
  .brand:is(:hover,:focus-visible,.pulse) #arteconMark path:nth-child(3){animation-delay:85ms}
  .brand:is(:hover,:focus-visible,.pulse) #arteconMark path:nth-child(4){animation-delay:170ms}
 }
+#legacyOptions{margin-top:14px;border-top:1px solid #ddd;padding-top:12px}
+#legacyFields .field,#periodOptions{margin-top:10px}
+#legacyDetails{margin-top:12px;border:1px solid #d4dce4;border-radius:12px;background:#f7fafc;padding:12px;color:#182e45}
+#legacyText{overflow-wrap:anywhere;margin-bottom:0}
 </style>
 </head>
 <body>
@@ -353,6 +357,46 @@ summary:before{color:var(--primary)}
   <div class="field" id="simulationDate"><label for="date">Data da simulação</label>
   <input id="date" type="date" required min="2026-01-01">
   <small id="dateHelp"></small></div>
+<section id="legacyOptions" hidden>
+  <div class="field">
+    <label for="clientTax">Regime do cliente · PIS e Cofins</label>
+    <select id="clientTax">
+      <option value="">Sem comparação de PIS e Cofins</option>
+      <option value="presumed">Lucro Presumido</option>
+      <option value="actual">Lucro Real</option>
+    </select>
+  </div>
+  <div id="legacyFields" hidden>
+    <div class="field"><label for="legacyRule">Qual regra se aplica à operação anterior?</label>
+      <select id="legacyRule">
+        <option value="">Confirme com a Artecon</option>
+        <option value="standard">Regra geral</option>
+        <option value="custom">Outras alíquotas confirmadas</option>
+      </select>
+    </div>
+    <div id="legacyCustom" class="grid two" hidden>
+      <div class="field"><label for="oldPis">PIS (%)</label><input id="oldPis" inputmode="decimal"></div>
+      <div class="field"><label for="oldCofins">Cofins (%)</label><input id="oldCofins" inputmode="decimal"></div>
+    </div>
+    <p class="hint" id="legacyHint"></p>
+    <div class="grid two" id="legacyCredit" hidden>
+      <div class="field"><label for="oldSN">Base de crédito anterior · Simples (R$)</label><input id="oldSN" inputmode="decimal" placeholder="0 se não houver"></div>
+      <div class="field"><label for="oldREG">Base de crédito anterior · Regular (R$)</label><input id="oldREG" inputmode="decimal" placeholder="0 se não houver"></div>
+    </div>
+    <div id="periodOptions" hidden>
+      <label for="periodCompare">Compensação em 2026</label>
+      <select id="periodCompare"><option value="">Apenas explicar a regra</option><option value="yes">Simular o período de apuração</option></select>
+      <div id="periodInputs" hidden>
+        <p class="hint">Use totais da empresa no mesmo período, após créditos, antes desta compensação. Digite 0 quando não houver valor.</p>
+        <div class="grid two">
+          <div class="field"><label for="oldDue">PIS e Cofins devidos (R$)</label><input id="oldDue" inputmode="decimal"></div>
+          <div class="field"><label for="oldPaid">IBS e CBS recolhidos (R$)</label><input id="oldPaid" inputmode="decimal"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 </div>
 <p id="onlineNotice" class="bar info" role="status" hidden>Você pode comparar compras e conferir os totais do XML. O cálculo de IBS e CBS nas vendas e o recálculo fiscal das notas estão temporariamente indisponíveis enquanto a Artecon valida as alíquotas da Receita.</p>
 <section class="panel" data-service hidden>
@@ -438,6 +482,17 @@ summary:before{color:var(--primary)}
     <div class="field"><label for="buySN">Simples Nacional<span class="sr"> em reais</span></label><div class="currency"><span aria-hidden="true">R$</span><input id="buySN" inputmode="decimal" placeholder="0,00"></div></div>
     <div class="field"><label for="buyREG">Regime regular<span class="sr"> em reais</span></label><div class="currency"><span aria-hidden="true">R$</span><input id="buyREG" inputmode="decimal" placeholder="0,00"></div></div>
   </div>
+  <div class="field" id="purchaseBox" hidden>
+    <label for="purchaseMode">IBS e CBS do fornecedor regular</label>
+    <select id="purchaseMode">
+      <option value="">Como recebeu o preço?</option>
+      <option value="base">Sem impostos · calcular e acrescentar IBS e CBS</option>
+      <option value="included">Com impostos · conferir pela base da nota</option>
+      <option value="final">Só comparar preços finais, sem consultar impostos</option>
+    </select>
+    <div class="field" id="purchaseBaseBox" hidden><label for="purchaseBase">Base do IBS e da CBS por unidade (R$)</label><input id="purchaseBase" inputmode="decimal" placeholder="Conforme a nota"></div>
+    <small id="purchaseHelp"></small>
+  </div>
   <details><summary>Frete, outras despesas e créditos (opcional)</summary>
     <div class="grid two">
       <div class="field"><label for="costType">Como incluir as despesas?</label><select id="costType"><option value="fixed">Em reais por unidade</option><option value="percent">Em % do preço de compra</option></select></div>
@@ -455,8 +510,8 @@ summary:before{color:var(--primary)}
 <div class="field" data-sale hidden><label for="marginType">Como quer definir o lucro?</label><select id="marginType"><option value="percent">Percentual</option><option value="fixed">Valor em reais por unidade</option></select></div><div class="field" data-sale hidden><label for="marginVal">Quanto quer ganhar?</label><input id="marginVal" inputmode="decimal" placeholder="Ex.: 20"></div>
  </div>
 </section></div>
-<section class="panel" data-sale hidden>
-  <h2><span class="stage">4</span>Impostos da venda</h2>
+<section class="panel" id="taxPanel" hidden>
+  <h2><span class="stage">4</span><span id="taxHeading">Impostos da venda</span></h2>
 
   <p id="fiscalInfo">Para incluir os impostos, use os dados de uma venda anterior ou os dados da Artecon.</p>
   <div id="profileBox" hidden>
@@ -464,7 +519,7 @@ summary:before{color:var(--primary)}
     <button id="forgetProfile" class="secondary">Excluir dados salvos</button>
   </div>
   <p id="profileStatus" role="status"></p>
-  <details id="fiscal"><summary>Dados fiscais da venda</summary>
+  <details id="fiscal"><summary id="fiscalSummary">Dados fiscais da venda</summary>
   <div class="grid destination">
 
  <div class="field"><label for="uf">UF da operação</label><select id="uf"><option value="">Selecione</option><option value="SP">SP</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>TO</option></select></div>
@@ -497,7 +552,7 @@ summary:before{color:var(--primary)}
  <div class="field" data-goods><label for="cst">CST IBS/CBS</label><input id="cst" inputmode="numeric" maxlength="3" placeholder="3 dígitos"></div>
  </div></details>
  <details id="rates" class="collapsible" open><summary>Alíquotas para 2027 em diante</summary><div class="advanced grid two"><div class="field"><label for="rateCbs">CBS nominal (%)</label><input id="rateCbs" type="number" min="0" max="100" step="0.01" placeholder="Ex.: 8,8"></div><div class="field"><label for="rateIbsUf">IBS estadual nominal (%)</label><input id="rateIbsUf" type="number" min="0" max="100" step="0.01" placeholder="Ex.: 0,1"></div><div class="field"><label for="rateIbsMun">IBS municipal nominal (%)</label><input id="rateIbsMun" type="number" min="0" max="100" step="0.01" placeholder="Ex.: 0,0"></div><p class="hint">A API oficial exige estas alíquotas para 2027 em diante. Quando informadas, o próprio motor pode marcar o cálculo como simulado. Use apenas parâmetros validados pela Artecon.</p></div></details>
-<details><summary>Salvar dados para a próxima venda</summary><p class="hint">Guarde o nome e os dados fiscais confirmados para repetir esta venda. Isso substitui o último modelo deste tipo de venda e ano neste navegador.</p>
+<details id="saveTemplate"><summary>Salvar dados para a próxima venda</summary><p class="hint">Guarde o nome e os dados fiscais confirmados para repetir esta venda. Isso substitui o último modelo deste tipo de venda e ano neste navegador.</p>
 <button id="saveProfile" class="secondary">Salvar neste navegador</button></details>
 </details></section>
 <div id="submitRow"><button id="calc">Calcular</button><button id="clear" class="secondary" hidden>Limpar créditos</button><span class="status" id="status" aria-live="polite"></span></div>
@@ -549,7 +604,7 @@ summary:before{color:var(--primary)}
   <button id="retryTax">Tentar novamente</button>
   <button class="secondary" id="fixTax">Conferir dados da venda</button>
 </section>
-<section class="panel results" id="results" tabindex="-1" aria-labelledby="resultTitle"><div class="result-title"><h2 id="resultTitle">Resultado da simulação</h2><span class="badge" id="resultBadge">Estimativa</span></div><div id="pilotReport" hidden></div><div id="highlights" class="cards"></div><div id="taxNotice" class="bar info"></div><p id="taxSource"></p><details id="breakdown"><summary>Detalhar cálculo</summary><p class="memory" id="resultMemory"></p><div class="table-wrap"><table class="compare"><thead><tr><th id="componentHeader">Componente (por unidade)</th><th id="firstHeader">Fornecedor Simples</th><th id="secondHeader">Fornecedor regular</th></tr></thead><tbody id="rows"></tbody></table></div><p class="fine" id="engineVersion"></p></details></section>
+<section class="panel results" id="results" tabindex="-1" aria-labelledby="resultTitle"><div class="result-title"><h2 id="resultTitle">Resultado da simulação</h2><span class="badge" id="resultBadge">Estimativa</span></div><div id="pilotReport" hidden></div><div id="highlights" class="cards"></div><div id="taxNotice" class="bar info"></div><p id="taxSource"></p><details id="legacyDetails" hidden><summary>PIS e Cofins · ver comparação</summary><p class="memory" id="legacyText"></p></details><details id="breakdown"><summary>Detalhar cálculo</summary><p class="memory" id="resultMemory"></p><div class="table-wrap"><table class="compare"><thead><tr><th id="componentHeader">Componente (por unidade)</th><th id="firstHeader">Fornecedor Simples</th><th id="secondHeader">Fornecedor regular</th></tr></thead><tbody id="rows"></tbody></table></div><p class="fine" id="engineVersion"></p></details></section>
 </aside></div>
 <footer><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 12l3 3 5-6"/></svg><span>Simulação para empresas no regime regular. Os resultados são estimativas e não substituem a apuração fiscal. O XML é lido no navegador. Só é enviado ao arquivo privado se você escolher salvá-lo. Para o cálculo, enviamos apenas os dados fiscais necessários.</span></footer>
 <dialog id="instructions" aria-labelledby="howTitle"><h2 id="howTitle">Como funciona</h2>
@@ -603,7 +658,7 @@ function num(id) {
   const text = field.value.trim();
   if (!text && (id.startsWith('credit') || ['costVal','serviceExtra'].includes(id))) return 0;
   if (field.type === 'number') return field.valueAsNumber;
-  const currency = id === 'serviceCost' ||
+  const currency = ['oldSN','oldREG','oldDue','oldPaid','purchaseBase'].includes(id) || id === 'serviceCost' ||
     (id === 'serviceExtra' && $('serviceCostType').value === 'fixed') ||
     (id === 'serviceTarget' && $('serviceMode').value !== 'margin') ||
     id === 'paid' || id.startsWith('buy') || id.startsWith('credit') ||
@@ -762,7 +817,7 @@ function validDate(date) {
 function fiscalIssues(service) {
   const issues = [];
   const date = $('date').value;
-  if (!validDate(date)) issues.push(['date','data da venda a partir de 2026']);
+  if (!validDate(date)) issues.push(['date','data da operação a partir de 2026']);
   if (!$('uf').value) issues.push(['uf','estado']);
   if (!/^\d{7}$/.test($('municipio').value.trim())) issues.push(['municipio','município de incidência']);
   const codes = service
@@ -797,14 +852,110 @@ function showTaxHelp() {
   (target.id==='date'?target:$('fiscal')).scrollIntoView({block:'center'});
 }
 
+function legacyActive(){
+  return !!pilotKey && ['presumed','actual'].includes($('clientTax').value);
+}
+function legacyCredits(){
+  return $('operation').value==='buy' && ($('clientTax').value==='actual'||$('legacyRule').value==='custom');
+}
+function periodActive(){
+  return $('date').value.startsWith('2026-') && $('periodCompare').value==='yes';
+}
+function legacyRates(){
+  if($('legacyRule').value==='custom')return [num('oldPis'),num('oldCofins')];
+  return $('clientTax').value==='actual'?[1.65,7.6]:[0.65,3];
+}
+function legacyUI(){
+  if(!pilotKey)return;
+  $('legacyOptions').hidden=false;
+  $('legacyFields').hidden=!legacyActive();
+  const buy=$('operation').value==='buy',real=$('clientTax').value==='actual';
+  $('legacyRule').options[1].textContent=buy&&!real?'Cumulativo · sem crédito usual de compra':
+    real?'Não cumulativo · PIS 1,65% e Cofins 7,6%':'Cumulativo · PIS 0,65% e Cofins 3%';
+  $('legacyCredit').hidden=!legacyCredits();
+  $('legacyCustom').hidden=$('legacyRule').value!=='custom';
+  $('legacyHint').textContent=buy?
+    (legacyCredits()?'Informe a base por unidade com direito a crédito no regime anterior para cada preço preenchido. O regime do fornecedor não confirma o crédito.':'Na compra, comparamos os créditos do cliente. No regime cumulativo, a regra geral é não descontar créditos de compra.') :
+    'Comparação sobre o mesmo preço de venda antes de IBS e CBS, sem exclusões ou créditos. Para operações especiais, confirme a base e a regra com a Artecon.';
+  $('periodOptions').hidden=!$('date').value.startsWith('2026-');
+  $('periodInputs').hidden=!periodActive();
+}
+function legacyIssues(issues){
+  if(!legacyActive())return;
+  if(!$('legacyRule').value)issues.push(['legacyRule','a regra de PIS e Cofins aplicável']);
+  if($('legacyRule').value==='custom'){
+    for(const id of ['oldPis','oldCofins']){
+      if(!Number.isFinite(num(id))||num(id)<0||num(id)>100)issues.push([id,'a alíquota de 0 a 100%']);
+    }
+  }
+  if(legacyCredits() && $('legacyRule').value){
+    for(const key of ['SN','REG']){
+      const id='old'+key;
+      if($('buy'+key).value.trim() && (!Number.isFinite(num(id))||num(id)<0||num(id)>num('buy'+key)))
+        issues.push([id,'a base do crédito entre zero e o preço informado']);
+    }
+  }
+  if(periodActive())for(const id of ['oldDue','oldPaid']){
+    if(!Number.isFinite(num(id))||num(id)<0)issues.push([id,'o valor do período ou zero']);
+  }
+}
+function legacyAmounts(base,rates){
+  const [pis,cofins]=rates.map(rate=>percentAmount(base,rate));
+  return {pis,cofins,total:roundMoney(pis+cofins)};
+}
+function legacyReport(scenarios,sale,service){
+  const year=$('date').value.slice(0,4),transition=year==='2026';
+  const regime=$('clientTax').value==='actual'?'Lucro Real':'Lucro Presumido';
+  const rates=legacyRates(),fmt=x=>x.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%';
+  const lines=[regime+' · '+year+' · Estimativa da Artecon'];
+  if(!sale&&!legacyCredits())lines.push('Regra cumulativa geral. Crédito de compra de PIS e Cofins de R$ 0,00. O regime do cliente não determina os impostos do fornecedor.');
+  scenarios.forEach((s,i)=>{
+    if(!s)return;
+    const title=service?'Serviço':i?'Fornecedor regular':'Fornecedor do Simples';
+    if(!sale&&!legacyCredits())return;
+    const base=sale?s.price:num(i?'oldREG':'oldSN');
+    const {pis,cofins,total}=legacyAmounts(base,rates);
+    lines.push('',title+' · '+(sale?'base comparativa ':'base de crédito ')+money(base),
+      (sale?'PIS ':'Crédito de PIS ')+fmt(rates[0])+' × '+money(base)+' = '+money(pis),
+      (sale?'Cofins ':'Crédito de Cofins ')+fmt(rates[1])+' × '+money(base)+' = '+money(cofins));
+    if(sale){
+      lines.push('PIS + Cofins brutos na regra anterior = '+money(total));
+      if(!transition){
+        lines.push('PIS + Cofins na nova venda = R$ 0,00','Redução bruta das duas contribuições = '+money(total));
+        if(Number.isFinite(s.cbs)){
+          const delta=roundMoney(s.cbs-total);
+          lines.push('CBS bruta do piloto = '+money(s.cbs),
+            delta===0?'CBS igual ao total anterior.':'CBS '+money(Math.abs(delta))+(delta>0?' acima':' abaixo')+' do total anterior, antes dos créditos.');
+        }
+      }
+    }else{
+      lines.push('Crédito de PIS e Cofins na regra anterior = '+money(total));
+      if(!transition)lines.push('Nova compra sem crédito de PIS e Cofins. Crédito anterior que deixa de ser gerado = '+money(total),
+        'Créditos de IBS e CBS informados = '+money(roundMoney(s.ci+s.cc)));
+    }
+  });
+  if(transition){
+    lines.push('','Em 2026, PIS e Cofins continuam. Só o IBS e a CBS efetivamente recolhidos pela empresa no período podem gerar esta compensação. Se houver dispensa e nenhum recolhimento, o abatimento é zero.');
+    if(periodActive()){
+      const due=num('oldDue'),paid=num('oldPaid'),offset=Math.min(due,paid);
+      lines.push('Empresa no período · PIS e Cofins devidos '+money(due)+' · IBS e CBS recolhidos '+money(paid),
+        'Compensação estimada = '+money(offset),'PIS e Cofins restantes = '+money(roundMoney(due-offset)),
+        'Excedente para análise = '+money(roundMoney(paid-offset)));
+    }
+  }else lines.push('','Desde 2027, a CBS substitui PIS e Cofins nas novas operações abrangidas. A comparação não indica economia líquida nem altera o preço. Saldos anteriores exigem análise separada.');
+  lines.push('Referências · EC 132/2023, ADCT art. 126 e LC 214/2025, art. 348.');
+  return lines.join('\n');
+}
+
 function fiscalHint() {
+  legacyUI();
   const service = $('operation').value === 'service';
   $('date').dataset.year = $('date').value.slice(0,4);
 
-  $('dateHelp').textContent=$('operation').value==='buy'?'A compra usa os créditos informados. Para a nota, vale a data do XML.':
+  $('dateHelp').textContent=purchaseTax()?'Use a data da compra. Para 2027 em diante, preencha as alíquotas nos dados fiscais.':$('operation').value==='buy'?'A compra usa os créditos informados. Para a nota, vale a data do XML.':
     $('date').value>='2027-01-01'?'Informe as alíquotas confirmadas pela Artecon nos dados fiscais.':'Use a data prevista da venda para consultar as regras fiscais.';
   $('rates').hidden = $('date').value < '2027-01-01';
-  $('fiscalInfo').textContent = readyForTax(service)
+  $('fiscalInfo').textContent = purchaseTax()?'Informe o destino e a classificação da compra. O imposto do piloto não vira crédito automaticamente.':readyForTax(service)
     ? 'Simulação para ' + $('uf').value + ' em ' + $('date').value.split('-').reverse().join('/') + '. Confira se a operação e o destino são os mesmos.'
     : 'Informe a data da venda e o local de incidência. O simulador considera o regime regular.';
   const ctx = fiscalContext();
@@ -917,6 +1068,13 @@ document.querySelectorAll('[data-mode]').forEach(button => {
     $('operation').dispatchEvent(new Event('change'));
   });
 });
+function purchaseTax(){
+  return !!pilotKey && $('operation').value==='buy' && ['base','included'].includes($('purchaseMode').value);
+}
+$('purchaseMode').addEventListener('change',()=>{
+  invalidateResult();
+  updateOperation();
+});
 function updateOperation() {
   $('onlineNotice').hidden=localEngine||!!pilotKey;
   document.querySelectorAll('[data-mode]').forEach(button =>
@@ -926,6 +1084,15 @@ function updateOperation() {
   document.querySelectorAll('[data-sale]').forEach(element => element.hidden = !sale);
   document.querySelectorAll('[data-service]').forEach(element => element.hidden = !service);
   document.querySelectorAll('[data-goods]').forEach(element => element.hidden = service);
+  const purchase=purchaseTax();
+  $('purchaseBox').hidden=!pilotKey||sale;
+  $('purchaseBaseBox').hidden=$('purchaseMode').value!=='included';
+  $('purchaseHelp').textContent=($('purchaseMode').value==='base'?'O valor regular será a base. Os custos percentuais incidem sobre o valor digitado. ':$('purchaseMode').value==='included'?'Os impostos já estão no preço e não serão somados novamente. ':'')+'Para o Simples, informe o preço final. Desconte apenas créditos confirmados na nota.';
+  $('taxPanel').hidden=!sale&&!purchase;
+  $('saveTemplate').hidden=purchase;
+  $('taxHeading').textContent=purchase?'Impostos da compra regular':'Impostos da venda';
+  $('fiscalSummary').textContent=purchase?'Dados da compra regular':'Dados fiscais da venda';
+  $('fixTax').textContent=purchase?'Conferir dados da compra':'Conferir dados da venda';
   $('waitTitle').textContent = sale ? 'Planeje seu preço de venda' : 'Compare suas opções';
   $('waitText').textContent = sale ? 'Após o cálculo, veja o preço final, quanto sobra de lucro e os valores de IBS e CBS.' :
     'Preencha os preços e calcule para ver o custo de cada fornecedor e quanto você pode economizar.';
@@ -934,7 +1101,8 @@ function updateOperation() {
     'O menor preço de compra pode ter o maior custo final. Inclua o frete e os créditos confirmados para comparar.';
   $('calc').textContent = service ? 'Calcular serviço' : sale ? 'Simular venda' : 'Calcular compra';
   $('status').textContent = '';
-  $('fiscal').open = sale && !readyForTax(service);
+  if(purchase)$('calc').textContent='Calcular compra com IBS e CBS';
+  $('fiscal').open = purchase || (sale && !readyForTax(service));
   fiscalHint();
 }
 
@@ -1193,12 +1361,27 @@ function previewReport(scenarios, service){
 }
 function presentComparison(a, b, sale, sources) {
   const service = $('operation').value === 'service';
-  $('pilotReport').hidden=!(pilotKey && sale);
+  const purchase=!!b?.purchaseBase;
+  $('pilotReport').hidden=!(pilotKey && sale || purchase);
+  if(purchase){
+    const lines=['TESTE INTERNO · Compra regular · Sem validade fiscal'];
+    if(b.pilotAlert)lines.push(b.pilotAlert);
+    if($('date').value>='2027-01-01')lines.push('Alíquotas informadas para teste · CBS '+num('rateCbs').toLocaleString('pt-BR')+'% · IBS estadual '+num('rateIbsUf').toLocaleString('pt-BR')+'% e municipal '+num('rateIbsMun').toLocaleString('pt-BR')+'%');
+    lines.push('Base '+money(b.purchaseBase)+' · IBS '+money(b.purchaseIbs)+' · CBS '+money(b.purchaseCbs),
+      'Total bruto IBS + CBS do piloto · '+money(roundMoney(b.purchaseIbs+b.purchaseCbs)));
+    if(b.included){
+      const difference=roundMoney(b.buy-b.purchaseBase-b.purchaseIbs-b.purchaseCbs);
+      lines.push(difference ? 'Preço mantido. Diferença entre o preço e a base com impostos do piloto de '+money(difference)+'. Confira outros componentes da nota.' : 'O preço informado confere com a base mais os impostos do piloto. Nenhum imposto foi somado novamente.');
+    }
+    lines.push((a?'No Simples, usamos o preço final sem estimar impostos. ':'')+'Só descontamos créditos informados.');
+    $('pilotReport').textContent=lines.join('\n');
+  }
   if(pilotKey && sale)$('pilotReport').textContent=previewReport([a,b],service);
   $('componentHeader').textContent = service ? 'Composição do serviço' : 'Componente (por unidade)';
   $('firstHeader').textContent = service ? 'Valor por serviço' : 'Fornecedor Simples';
   $('secondHeader').hidden = service;
   const entries = [[service ? 'Custos diretos' : 'Preço pago na compra','buy']];
+  if(purchase)entries.unshift(['Base da compra regular','purchaseBase'],['IBS da compra · piloto','purchaseIbs'],['CBS da compra · piloto','purchaseCbs']);
   if (sale) entries.push(['Preço final ao cliente com IBS e CBS','final'],['Total IBS + CBS líquido','net']);
   entries.push(['Crédito informado — IBS','ci'],['Crédito informado — CBS','cc'],
     ['Custos adicionais','extra'],[service ? 'Custo líquido do serviço' : 'Custo líquido de aquisição','total']);
@@ -1210,6 +1393,7 @@ function presentComparison(a, b, sale, sources) {
     [service ? 'Custos e tributos líquidos' : 'Desembolso com compra, custos e tributos líquidos','outlay']);
   function display(scenario, key) {
     if (!scenario) return '—';
+    if(key.startsWith('purchase') && !scenario.purchaseBase)return 'Não simulado';
     if (key === 'margin') return scenario.price
       ? (scenario.profit / scenario.price).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:2}) : '—';
     if (scenario[key] === undefined) return 'Pendente';
@@ -1233,12 +1417,13 @@ function presentComparison(a, b, sale, sources) {
   } else messages.push('Preencha o preço do segundo fornecedor para comparar.');
   $('taxNotice').hidden = !messages.length;
   $('taxNotice').textContent = messages.join(' ');
-  $('taxSource').hidden = !sale;
+  if(!sale&&!purchase){$('taxNotice').hidden=false;$('taxNotice').textContent+=' Comparação de preços finais. Nenhum imposto foi calculado. Para tributar a revenda, escolha Vender produto.';}
+  $('taxSource').hidden = !sale&&!purchase;
   $('taxSource').textContent = sources.join(' ');
   $('engineVersion').textContent = sale
     ? 'A Artecon calcula o preço, o lucro e os valores líquidos com os créditos informados.'
     : 'O custo líquido inclui os custos adicionais e desconta os créditos informados.';
-  $('resultBadge').textContent = pilotKey && sale ? 'Teste interno' : sale ? 'Resultado da venda' : 'Resultado da compra';
+  $('resultBadge').textContent = pilotKey && (sale||purchase) ? 'Teste interno' : sale ? 'Resultado da venda' : 'Resultado da compra';
   $('results').classList.add('show');
   $('results').focus({preventScroll:true});
   $('results').scrollIntoView({block:'start'});
@@ -1280,8 +1465,15 @@ function inputIssues() {
       amount('marginVal',mode === 'percent' ? 'margem de 0% a menos de 100%' : 'lucro desejado em reais',mode);
     }
   }
-  if (operation==='buy' && !validDate($('date').value)) issues.push(['date','uma data a partir de 2026']);
-  if (operation !== 'buy') issues.push(...fiscalIssues(service));
+  if(pilotKey && operation==='buy' && $('buyREG').value.trim() && !$('purchaseMode').value)
+    issues.push(['purchaseMode','se os impostos estão incluídos no preço regular']);
+  if(purchaseTax()){
+    if(!issues.some(([id])=>id==='buyREG'))amount('buyREG','o preço regular maior que zero','price');
+    if($('purchaseMode').value==='included')amount('purchaseBase','a base da nota maior que zero','price');
+  }
+  if (operation==='buy' && !purchaseTax() && !validDate($('date').value)) issues.push(['date','uma data a partir de 2026']);
+  legacyIssues(issues);
+  if (operation !== 'buy'||purchaseTax()) issues.push(...fiscalIssues(service));
   return issues;
 }
 
@@ -1313,7 +1505,11 @@ function showIssues(issues) {
   first.scrollIntoView({block:'center'});
 }
 
+let confirmedPurchasePrice=null;
 function hideResult() {
+  confirmedPurchasePrice=null;
+  $('legacyDetails').hidden=true;
+  $('legacyText').textContent='';
   $('results').classList.remove('show');
   $('taxActions').hidden = true;
   $('commercialOnly').hidden = true;
@@ -1334,6 +1530,8 @@ function calculationMemory(scenarios,sale,service){
     if(!s)return '';
     const label=service?'Serviço':i?'Fornecedor regular':'Fornecedor do Simples';
     const lines=[label,'Custo líquido = '+money(s.buy)+' + '+money(s.extra)+' de custos − '+money(s.ci)+' de crédito IBS − '+money(s.cc)+' de crédito CBS = '+money(s.total)];
+    if(s.purchaseBase && $('costType').value==='percent')lines.splice(1,0,'Despesas = '+num('costVal').toLocaleString('pt-BR')+'% de '+money(s.quoted)+' = '+money(s.extra));
+    if(s.purchaseBase)lines.splice(1,0,s.included?'Preço informado já inclui os impostos.':'Compra com impostos = '+money(s.purchaseBase)+' + '+money(s.purchaseIbs)+' de IBS + '+money(s.purchaseCbs)+' de CBS = '+money(s.buy));
     if(sale){
       const mode=$(service?'serviceMode':'marginType').value;
       const target=num(service?'serviceTarget':'marginVal');
@@ -1367,6 +1565,28 @@ async function calculate() {
     $('resultTitle').textContent = service ? ($('serviceName').value.trim() || 'Venda de serviço') : $('product').value.trim() || (sale ? 'Preço de venda' : 'Custo por unidade');
     const failures = [];
     const sources = [];
+    if(purchaseTax()){
+      const reg=scenarios[1];
+      const included=$('purchaseMode').value==='included';
+      const base=included?num('purchaseBase'):reg.buy;
+      $('status').textContent='Consultando a compra regular no piloto da Receita…';
+      try{
+        await verifyCodes();
+        if(revision!==currentRevision)return;
+        const result=await calcTax({price:base});
+        if(revision!==currentRevision)return;
+        const tax=taxValues(result);
+        const gross=roundMoney(base+tax.ibs+tax.cbs);
+        Object.assign(reg,{purchaseBase:base,purchaseIbs:tax.ibs,purchaseCbs:tax.cbs,quoted:reg.buy,
+          buy:included?reg.buy:gross, included, pilotAlert:result.alert});
+        reg.total=roundMoney(reg.buy+reg.extra-reg.ci-reg.cc);
+        confirmedPurchasePrice=reg.buy;
+        sources.push(taxSource(result,tax.state));
+      }catch(error){
+        if(revision===currentRevision)showTaxError(taxErrorMessage(error));
+        return;
+      }
+    }
     if (sale) {
       $('status').textContent = 'Conferindo os códigos na Receita…';
       try { await verifyCodes(); }
@@ -1421,6 +1641,11 @@ async function calculate() {
     }
     completedTaxes.clear();
     $('resultMemory').textContent=calculationMemory(scenarios,sale,service);
+    if(legacyActive()){
+      $('legacyText').textContent=legacyReport(scenarios,sale,service);
+      $('legacyDetails').hidden=false;
+      $('legacyDetails').open=true;
+    }
     presentComparison(...scenarios,sale,sources);
     $('status').textContent = 'Simulação concluída.';
   } catch (error) {
@@ -1451,6 +1676,15 @@ document.addEventListener('focusin', event => {
 document.addEventListener('input', event => {
   const id = event.target.id;
   if (id === 'term') return;
+  if(pilotKey){
+    if(id==='clientTax'||id==='date'){
+      $('legacyRule').value=$('periodCompare').value='';
+      for(const k of ['oldPaid','oldDue','oldPis','oldCofins'])$(k).value='';
+    }
+    if(['clientTax','date','legacyRule','product','purchaseMode','invoice'].includes(id))$('oldSN').value=$('oldREG').value='';
+    if(id==='buySN'||id==='buyREG')$('old'+id.slice(3)).value='';
+    if(['clientTax','legacyRule','periodCompare'].includes(id))legacyUI();
+  }
   if (id === 'uf') $('municipio').value = '';
   if (id === 'serviceClass') $('serviceCst').value = '';
   if (id === 'cclass') $('cst').value = '';
@@ -1502,6 +1736,19 @@ const sharedFields = ['uf','municipio','rateCbs','rateIbsUf','rateIbsMun'];
 const savedFields = new Map();
 $('operation').addEventListener('change', () => {
   const service = $('operation').value === 'service';
+  if(pilotKey && $('operation').value!=='buy' && $('purchaseMode').value){
+    if($('purchaseMode').value==='base'){
+      const calculated=$('results').classList.contains('show') && confirmedPurchasePrice!=null;
+      $('buyREG').value=calculated?confirmedPurchasePrice.toFixed(2).replace('.',','):'';
+      if(!calculated)$('creditREGibs').value=$('creditREGcbs').value='0,00';
+    }
+    $('purchaseMode').value=$('purchaseBase').value='';
+    for(const id of ['cst','cclass','rateCbs','rateIbsUf','rateIbsMun'])$(id).value='';
+  }
+  if(pilotKey){
+    $('legacyRule').value=$('oldSN').value=$('oldREG').value='';
+    $('oldPis').value=$('oldCofins').value='';
+  }
   if (lastService !== service) {
     savedFields.set(lastService,{date:$('date').value,values:sharedFields.map(id => $(id).value)});
     sharedFields.forEach((id,i) => {
@@ -1763,6 +2010,12 @@ $('useItem').addEventListener('click', () => {
   }
   $('product').value = item.name;
   $('ncm').value = /^\d{8}$/.test(item.ncm) ? item.ncm : '';
+  if(pilotKey && $('operation').value==='buy' && (key==='REG'||differentProduct)){
+    $('purchaseMode').value=key==='REG'?'final':'';
+    $('purchaseBase').value='';
+    updateOperation();
+  }
+  $('oldSN').value=$('oldREG').value='';
   $('buy'+key).value = price.toFixed(2).replace('.',',');
   for (const tax of ['ibs','cbs']) $('credit'+key+tax).value = '0,00';
   invalidateResult();
@@ -2269,6 +2522,7 @@ $('audit').addEventListener('click', async () => {
               b.type='button';b.textContent=r.label+' · '+r.code;
               b.onclick=()=>{
                 if(current!==version)return;
+                $('oldSN').value=$('oldREG').value='';
                 input.value=r.label.length>150?r.label.slice(0,149)+'…':r.label;
                 for(const k of service?['serviceClass','serviceCst']:['cclass','cst'])$(k).value='';
                 $(service?'nbs':'ncm').value=r.code;
