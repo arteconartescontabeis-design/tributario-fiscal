@@ -494,13 +494,13 @@ summary:before{color:var(--primary)}
       <div class="field"><label for="oldSN">Base para crédito · Simples (R$)</label><input id="oldSN" inputmode="decimal" placeholder="0 se não houver"></div>
       <div class="field"><label for="oldREG">Base para crédito · Regular (R$)</label><input id="oldREG" inputmode="decimal" placeholder="0 se não houver"></div>
     </div>
-  <p class="bar info" id="publicPriceHelp" hidden><b>Use os preços finais, com impostos incluídos.</b> Esta comparação considera despesas e créditos informados. Para separar os impostos do fornecedor regular, escolha “Testar IBS e CBS” abaixo.</p>
+  <p class="bar info" id="publicPriceHelp" hidden><b>Use os preços finais, com impostos incluídos.</b> Esta comparação considera despesas e créditos informados.</p>
   <div class="field" id="purchaseBox" hidden>
-    <label for="purchaseMode">IBS e CBS do fornecedor regular</label>
+    <label for="purchaseMode">O preço do fornecedor regular já inclui IBS e CBS?</label>
     <select id="purchaseMode">
-      <option value="">Como recebeu o preço?</option>
-      <option value="base">Sem impostos · calcular e acrescentar IBS e CBS</option>
-      <option value="included">Com impostos · conferir pela base da nota</option>
+      <option value="">Escolha como calcular</option>
+      <option value="base">Não · calcular e acrescentar IBS e CBS</option>
+      <option value="included">Sim · conferir pela base da nota</option>
       <option value="final">Só comparar preços finais, sem consultar impostos</option>
     </select>
     <div class="field" id="purchaseBaseBox" hidden><label for="purchaseBase">Base do IBS e da CBS por unidade (R$)</label><input id="purchaseBase" inputmode="decimal" placeholder="Conforme a nota"></div>
@@ -1122,11 +1122,12 @@ function updateOperation() {
   document.querySelectorAll('[data-service]').forEach(element => element.hidden = !service);
   document.querySelectorAll('[data-goods]').forEach(element => element.hidden = service);
   const purchase=purchaseTax();
-  $('purchaseBox').hidden=!pilotActive||sale;
-  $('publicPriceHelp').hidden=sale||!!pilotActive;
+  $('purchaseBox').hidden=localEngine||sale;
+  $('publicPriceHelp').hidden=sale||!localEngine;
+  $('startPilot').hidden=localEngine||pilotActive||!sale;
   $('onlineNotice').hidden=!sale||localEngine||!!pilotActive;
   $('purchaseBaseBox').hidden=$('purchaseMode').value!=='included';
-  $('purchaseHelp').textContent=($('purchaseMode').value==='base'?'O valor regular será a base. Os custos percentuais incidem sobre o valor digitado. ':$('purchaseMode').value==='included'?'Os impostos já estão no preço e não serão somados novamente. ':'')+'Para o Simples, informe o preço final. Desconte apenas créditos confirmados na nota.';
+  $('purchaseHelp').textContent=($('purchaseMode').value==='base'?'O valor regular será a base. Os custos percentuais incidem sobre o valor digitado. ':$('purchaseMode').value==='included'?'Os impostos já estão no preço e não serão somados novamente. ':'')+(!pilotActive && !localEngine?'Cálculo experimental da Receita, sem validade fiscal. Use dados fictícios. ':'')+'Para o Simples, informe o preço final. Desconte apenas créditos confirmados na nota.';
   $('taxPanel').hidden=!sale&&!purchase;
   $('saveTemplate').hidden=purchase;
   $('taxHeading').textContent=purchase?'Impostos da compra regular':'Impostos da venda';
@@ -1140,7 +1141,7 @@ function updateOperation() {
     'O menor preço de compra pode ter o maior custo final. Inclua o frete e os créditos confirmados para comparar.';
   $('calc').textContent = service ? 'Calcular serviço' : sale ? 'Simular venda' : 'Comparar preços finais';
   $('status').textContent = '';
-  if(pilotActive && !sale && !$('purchaseMode').value)$('calc').textContent='Continuar';
+  if(!localEngine && !sale && !$('purchaseMode').value)$('calc').textContent='Continuar';
   if(purchase)$('calc').textContent='Calcular compra com IBS e CBS';
   $('fiscal').open = purchase || (sale && !readyForTax(service));
   fiscalHint();
@@ -1516,7 +1517,7 @@ function inputIssues() {
       amount('marginVal',mode === 'percent' ? 'margem de 0% a menos de 100%' : 'lucro desejado em reais',mode);
     }
   }
-  if(pilotActive && operation==='buy' && $('buyREG').value.trim() && !$('purchaseMode').value)
+  if(!localEngine && operation==='buy' && $('buyREG').value.trim() && !$('purchaseMode').value)
     issues.push(['purchaseMode','se os impostos estão incluídos no preço regular']);
   if(purchaseTax()){
     if(!issues.some(([id])=>id==='buyREG'))amount('buyREG','o preço regular maior que zero','price');
@@ -1630,6 +1631,17 @@ async function calculate() {
         const result=await calcTax({price:base});
         if(revision!==currentRevision)return;
         const tax=taxValues(result);
+        if($('date').value.startsWith('2026-')){
+          const integral=$('cclass').value==='000001';
+          const ref=accountingExamples(base)[0];
+          if(result.alert || (integral && (tax.ibs!==ref.ibs || tax.cbs!==ref.cbs))){
+            const reference=integral?' Referência de 2026 para tributação integral sobre '+money(base)+
+              ' — IBS (0,1%) '+money(ref.ibs)+' e CBS (0,9%) '+money(ref.cbs)+
+              ', total '+money(roundMoney(ref.ibs+ref.cbs))+'.':'';
+            throw Error('Divergência no piloto da Receita. O piloto retornou IBS '+money(tax.ibs)+
+              ' e CBS '+money(tax.cbs)+'.'+reference+' Preço final bloqueado. Confirme a operação com a Artecon.');
+          }
+        }
         const gross=roundMoney(base+tax.ibs+tax.cbs);
         Object.assign(reg,{purchaseBase:base,purchaseIbs:tax.ibs,purchaseCbs:tax.cbs,quoted:reg.buy,
           buy:included?reg.buy:gross, included, pilotAlert:result.alert});
@@ -1794,7 +1806,7 @@ const sharedFields = ['uf','municipio','rateCbs','rateIbsUf','rateIbsMun'];
 const savedFields = new Map();
 $('operation').addEventListener('change', () => {
   const service = $('operation').value === 'service';
-  if(pilotActive && $('operation').value!=='buy' && $('purchaseMode').value){
+  if(!localEngine && $('operation').value!=='buy' && $('purchaseMode').value){
     if($('purchaseMode').value==='base'){
       const calculated=$('results').classList.contains('show') && confirmedPurchasePrice!=null;
       $('buyREG').value=calculated?confirmedPurchasePrice.toFixed(2).replace('.',','):'';
@@ -2067,8 +2079,8 @@ $('useItem').addEventListener('click', () => {
   }
   $('product').value = item.name;
   $('ncm').value = /^\d{8}$/.test(item.ncm) ? item.ncm : '';
-  if(pilotActive && $('operation').value==='buy' && (key==='REG'||differentProduct)){
-    $('purchaseMode').value=key==='REG'?'final':'';
+  if(!localEngine && $('operation').value==='buy' && (key==='REG'||differentProduct)){
+    $('purchaseMode').value='';
     $('purchaseBase').value='';
     updateOperation();
   }
@@ -2645,7 +2657,7 @@ $('audit').addEventListener('click', async () => {
       mark('buy'+key,!service && ((purchase && key==='REG') || num('credit'+key+'ibs')>0 || num('credit'+key+'cbs')>0));
     }
     $('oldBaseHelp').hidden=!anyBase;
-    mark('purchaseMode',pilotActive && mode==='buy' && ($('buyREG').value.trim() || purchase));
+    mark('purchaseMode',!localEngine && mode==='buy' && ($('buyREG').value.trim() || purchase));
     mark('purchaseBase',purchase && $('purchaseMode').value==='included');
     mark('marginVal',sale);
     for(const id of ['serviceCost','serviceTarget','serviceClass','serviceCst','nbs'])mark(id,service);
@@ -2682,7 +2694,15 @@ $('audit').addEventListener('click', async () => {
     if($('operation').value==='buy')$('purchaseMode').focus();
     else $('taxPanel').scrollIntoView();
   }
-  $('startPilot').hidden=localEngine || pilotActive;
+  $('purchaseMode').addEventListener('change',()=>{
+    if(localEngine || pilotActive || !['base','included'].includes($('purchaseMode').value))return;
+    if(!$('stopShare').hidden){
+      $('purchaseMode').value='';
+      $('purchaseHelp').textContent='Encerre o compartilhamento antes de testar IBS e CBS.';
+      return;
+    }
+    activateTest(false);
+  });
   $('tryTax').onclick=()=>activateTest(true);
   if(new URLSearchParams(location.search).get('teste')==='1')activateTest(false);
   // O convite pode ser aberto na mesma aba de uma página pública que já está carregada.
