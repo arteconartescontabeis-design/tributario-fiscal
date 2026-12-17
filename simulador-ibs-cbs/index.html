@@ -570,7 +570,7 @@ summary:before{color:var(--primary)}
 <button id="saveProfile" class="secondary">Salvar neste navegador</button></details>
 </details></section>
 <div id="startPilot" class="bar info" hidden>
-  <button type="button" class="secondary" id="tryTax">Testar IBS e CBS</button>
+
   <p id="tryHelp" role="status">Sem código. Use dados fictícios. O piloto da Receita pode apresentar divergências e não tem validade fiscal.</p>
 </div>
 <div id="submitRow"><button id="calc">Calcular</button><button id="clear" class="secondary" hidden>Limpar créditos</button><span class="status" id="status" aria-live="polite"></span></div>
@@ -821,11 +821,19 @@ function validateFiscalResponse(data, date, item, preview=false) {
   const reduced = item.nbs === '113022100' && item.cClassTrib === '200052';
   const nominal = data.objetos?.[0]?.tribCalc?.IBSCBS?.gIBSCBS?.gCBS?.pCBS;
   const amount = data.total?.tribCalc?.IBSCBSTot?.gCBS?.vCBS;
-  if (!integral && !reduced && !(Number(nominal) > 0.9)) return;
-  const expected = accountingExamples(item.baseCalculo)[reduced ? 1 : 0];
-  if ((nominal != null && Number(nominal) !== 0.9) || (amount != null && Number(amount) !== expected.cbs)) {
-    if(preview)return 'Divergência de CBS em 2026. Não use este resultado para definir o preço.';
-    throw Error('A CBS retornada pela calculadora da Receita diverge da regra de 2026 para esta operação. O cálculo foi bloqueado. Mantenha a data real da venda e consulte a Artecon.');
+  const ibs=data.total?.tribCalc?.IBSCBSTot?.gIBS?.vIBS;
+  const known=integral || reduced;
+  const expected=accountingExamples(item.baseCalculo)[reduced ? 1 : 0];
+  const mismatch=known ? ((nominal!=null && Number(nominal)!==0.9) ||
+    (amount!=null && Number(amount)!==expected.cbs) || (ibs!=null && Number(ibs)!==expected.ibs)) : Number(nominal)>0.9;
+  if(mismatch){
+    if(!preview)throw Error('O cálculo retornado pela Receita diverge da referência de 2026. Confira com a Artecon.');
+    const tax=taxValues({data});
+    const reference=known?' Referência de 2026 '+(integral?'para tributação integral':'com redução de 30%')+
+      ' sobre '+money(item.baseCalculo)+' — IBS '+money(expected.ibs)+' e CBS '+money(expected.cbs)+
+      ', total '+money(roundMoney(expected.ibs+expected.cbs))+'.':'';
+    throw Error('Divergência no piloto da Receita. O piloto retornou IBS '+money(tax.ibs)+
+      ' e CBS '+money(tax.cbs)+'.'+reference+' Resultado fiscal bloqueado. Confirme a operação com a Artecon.');
   }
 }
 
@@ -1142,6 +1150,7 @@ function updateOperation() {
   $('calc').textContent = service ? 'Calcular serviço' : sale ? 'Simular venda' : 'Comparar preços finais';
   $('status').textContent = '';
   if(!localEngine && !sale && !$('purchaseMode').value)$('calc').textContent='Continuar';
+  if(!localEngine && sale)$('calc').textContent=service?'Testar cálculo do serviço':'Testar cálculo da venda';
   if(purchase)$('calc').textContent='Calcular compra com IBS e CBS';
   $('fiscal').open = purchase || (sale && !readyForTax(service));
   fiscalHint();
@@ -1330,7 +1339,7 @@ function taxErrorMessage(error) {
 }
 
 async function requestTax(payload) {
-  const response = await fetch(pilotKey ? ENGINE_URL+'-teste' : pilotActive ? ENGINE_URL+'-experimental' : ENGINE_URL, {
+  const response = await fetch(pilotKey ? ENGINE_URL+'-teste' : localEngine ? ENGINE_URL : ENGINE_URL+'-experimental', {
     redirect:'error',
     method:'POST', signal:AbortSignal.timeout(50000),
     headers:{'Content-Type':'application/json', ...(localEngine ? {} : {apikey: SUPA_KEY}),...(pilotKey?{Authorization:'Bearer '+pilotKey}:{})},
@@ -1355,7 +1364,7 @@ function taxSource(result, state) {
   const simulated = state === 'CALCULO_SIMULADO' || result.warning;
   const origin = result.engine === 'offline'
     ? 'Calculadora da Receita Federal · versão offline operada pela Artecon'
-    : pilotActive?'Piloto da Receita Federal · sem validade fiscal':'Receita Federal (homologação)';
+    : !localEngine?'Piloto da Receita Federal · sem validade fiscal':'Receita Federal (homologação)';
   return 'IBS e CBS brutos · ' + origin + ' · ' + result.receivedAt + ' (Brasília).' +
     (simulated ? ' A Receita sinalizou um cálculo simulado.' : '') +
     (result.warning && !/^\d+$/.test(result.warning) ? ' ' + result.warning : '');
@@ -1599,12 +1608,18 @@ function calculationMemory(scenarios,sale,service){
   }).filter(Boolean).join('\n\n');
 }
 async function calculate() {
-  const currentRevision = revision;
   closeSearch();
   hideResult();
   clearIssues();
   const issues = inputIssues();
   if (issues.length) return showIssues(issues);
+  if(!localEngine && !pilotActive && $('operation').value!=='buy'){
+    if(!$('stopShare').hidden)return showTaxError('Encerre o compartilhamento antes de testar IBS e CBS.');
+    pilotActive=true;
+    showPilot();
+    updateOperation();
+  }
+  const currentRevision=revision;
   $('calc').disabled = true;
   try {
     const service = $('operation').value === 'service';
@@ -1631,17 +1646,6 @@ async function calculate() {
         const result=await calcTax({price:base});
         if(revision!==currentRevision)return;
         const tax=taxValues(result);
-        if($('date').value.startsWith('2026-')){
-          const integral=$('cclass').value==='000001';
-          const ref=accountingExamples(base)[0];
-          if(result.alert || (integral && (tax.ibs!==ref.ibs || tax.cbs!==ref.cbs))){
-            const reference=integral?' Referência de 2026 para tributação integral sobre '+money(base)+
-              ' — IBS (0,1%) '+money(ref.ibs)+' e CBS (0,9%) '+money(ref.cbs)+
-              ', total '+money(roundMoney(ref.ibs+ref.cbs))+'.':'';
-            throw Error('Divergência no piloto da Receita. O piloto retornou IBS '+money(tax.ibs)+
-              ' e CBS '+money(tax.cbs)+'.'+reference+' Preço final bloqueado. Confirme a operação com a Artecon.');
-          }
-        }
         const gross=roundMoney(base+tax.ibs+tax.cbs);
         Object.assign(reg,{purchaseBase:base,purchaseIbs:tax.ibs,purchaseCbs:tax.cbs,quoted:reg.buy,
           buy:included?reg.buy:gross, included, pilotAlert:result.alert});
@@ -2155,6 +2159,7 @@ function renderAudit(item, result) {
   return 'Os quatro valores tributários coincidem com o recálculo.';
 }
 
+if(!localEngine)$('audit').textContent='Testar conferência no piloto da Receita · sem validade fiscal';
 $('audit').addEventListener('click', async () => {
   const item = selectedItem();
   const version = invoiceVersion;
@@ -2174,7 +2179,7 @@ $('audit').addEventListener('click', async () => {
   }
   const fiscal = {numero:1, ncm:item.ncm, cst:item.cst, cClassTrib:item.classification, baseCalculo:item.base};
   if (item.date >= '2027-01-01') {
-    if (Object.values(item.rates).some(rate => rate === null || rate > 100)) {
+    if (Object.values(item.rates).some(rate => !Number.isFinite(rate) || rate < 0 || rate > 100)) {
       message.textContent = 'As alíquotas nominais necessárias para o recálculo estão incompletas ou inválidas.';
       return;
     }
@@ -2189,8 +2194,8 @@ $('audit').addEventListener('click', async () => {
     });
     if (version !== invoiceVersion) return;
     const taxes = taxValues(result);
-    const warning=validateFiscalResponse(result.data,item.date,fiscal,!!pilotActive);
-    message.textContent = (warning?warning+' ':'')+taxSource(result,taxes.state) + ' ' + renderAudit(item,result);
+    validateFiscalResponse(result.data,item.date,fiscal,!localEngine);
+    message.textContent = taxSource(result,taxes.state) + ' ' + renderAudit(item,result);
   } catch (error) {
     if (version === invoiceVersion) message.textContent = 'Recálculo pendente. ' + taxErrorMessage(error);
   } finally {
@@ -2679,7 +2684,7 @@ $('audit').addEventListener('click', async () => {
 </script>
 <script>
 (() => {
-  function activateTest(focus){
+  function activateTest(){
     if(localEngine || pilotActive)return;
     if(!$('stopShare').hidden){
       $('tryHelp').textContent='Encerre o compartilhamento antes de testar.';
@@ -2690,9 +2695,7 @@ $('audit').addEventListener('click', async () => {
     showPilot();
     invalidateResult();
     $('purchaseMode').dispatchEvent(new Event('change',{bubbles:true}));
-    if(!focus)return;
-    if($('operation').value==='buy')$('purchaseMode').focus();
-    else $('taxPanel').scrollIntoView();
+
   }
   $('purchaseMode').addEventListener('change',()=>{
     if(localEngine || pilotActive || !['base','included'].includes($('purchaseMode').value))return;
@@ -2701,10 +2704,10 @@ $('audit').addEventListener('click', async () => {
       $('purchaseHelp').textContent='Encerre o compartilhamento antes de testar IBS e CBS.';
       return;
     }
-    activateTest(false);
+    activateTest();
   });
-  $('tryTax').onclick=()=>activateTest(true);
-  if(new URLSearchParams(location.search).get('teste')==='1')activateTest(false);
+
+  if(new URLSearchParams(location.search).get('teste')==='1')activateTest();
   // O convite pode ser aberto na mesma aba de uma página pública que já está carregada.
   window.addEventListener('hashchange',()=>{
     if(!localEngine && /^#teste=[a-f0-9]{48}$/.test(location.hash))location.reload();
