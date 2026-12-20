@@ -437,3 +437,27 @@ test('uma resposta atrasada da tabela não preenche outro serviço',async()=>{
   assert.equal(get('serviceClass').value,'');
   assert.equal(get('serviceCst').value,'');
 });
+
+test('NCM com e sem pontos preserva zero inicial e rejeita código parcial',()=>{
+  const {context}=app();
+  assert.equal(context.normalizedNcm('0102.31.10'),'01023110');
+  assert.equal(context.normalizedNcm('94033000'),'94033000');
+  assert.equal(context.normalizedNcm('0102311'),'');
+  assert.equal(context.normalizedNcm('0102.31.1X'),'');
+});
+
+test('conferência da Receita exige o NCM, data e classificação consultados e bloqueia regra incompatível',async()=>{
+  const {context,get}=app('https://arteconartescontabeis-design.github.io');
+  const row={nome:'Móveis',ncm:'94033000',data:'2027-01-01',codigo:'000001',valido:false};
+  for(const [id,value] of Object.entries({operation:'sell',ncm:row.ncm,date:row.data,cclass:row.codigo,cst:'000',uf:'SP',municipio:'3550308'}))get(id).value=value;
+  context.catalog=async kind=>kind==='ncm'?[{...row}]:kind==='municipios'?[{codigo:3550308,nome:'São Paulo'}]:
+    [{codigo:'000',descricao:'Integral',classificacoesTributarias:[{codigo:'000001',descricao:'Integral'}]}];
+  await assert.rejects(context.verifyCodes(),/NCM/);
+  row.valido=true;
+  await context.verifyCodes();
+  for (const [key,value] of Object.entries({ncm:'01023110',data:'2026-01-01',codigo:'200052',valido:'true'})){
+    const before=row[key];row[key]=value;
+    await assert.rejects(context.verifyCodes());
+    row[key]=before;
+  }
+});
