@@ -414,3 +414,26 @@ test('simulação padrão usa a capital da UF e preserva a cidade indicada, XML 
   get('cclass').value='200052';
   assert.equal(context.simulationCity(),'');
 });
+
+test('sugestão automática só aceita a regra integral única, sem presumir benefício',async()=>{
+  const {context,tables}=officialForm();
+  const options=()=>context.officialRows('classes',context.fiscalContext());
+  assert.equal(context.soleStandardClass(await options()),null);
+  tables.aplicaveis=['200052'];
+  assert.equal(context.soleStandardClass(await options()),null);
+  tables.aplicaveis=[];
+  assert.equal(context.soleStandardClass(await options()),null);
+  tables.aplicaveis=['000001'];
+  assert.equal(context.soleStandardClass(await options()).cst,'000');
+});
+
+test('uma resposta atrasada da tabela não preenche outro serviço',async()=>{
+  const {context,get,tables}=officialForm();
+  tables.aplicaveis=['000001'];
+  get('serviceClass').value=get('serviceCst').value='';
+  const pending=context.suggestServiceTax();
+  get('nbs').value='123456789';
+  await pending;
+  assert.equal(get('serviceClass').value,'');
+  assert.equal(get('serviceCst').value,'');
+});
