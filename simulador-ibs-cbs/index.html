@@ -437,7 +437,7 @@ summary:before{color:var(--primary)}
   <div class="grid two">
     <div class="field">
       <label for="product">Nome do produto <em>(opcional)</em></label>
-      <div class="namebar"><input id="product" maxlength="150" placeholder="Ex.: cadeira" autocomplete="off" aria-controls="productList"><button type="button" class="secondary" id="productAll" aria-expanded="false" aria-controls="productList">Ver lista</button></div>
+      <div class="namebar"><input id="product" maxlength="150" placeholder="Nome ou NCM" autocomplete="off" aria-controls="productList"><button type="button" class="secondary" id="productAll" aria-expanded="false" aria-controls="productList">Ver lista</button></div>
     <div id="productList" hidden><small role="status"></small><div class="nameitems"></div></div>
     </div>
     <div class="field">
@@ -555,11 +555,17 @@ summary:before{color:var(--primary)}
     <div id="choices"></div>
     <button class="secondary" id="closeLookup">Fechar busca</button>
   </div>
+  <section id="productRule" class="bar info" hidden>
+    <strong id="productTitle"></strong>
+    <p id="ruleText" role="status"></p>
+    <div class="actions"><button type="button" class="secondary" id="useFull" hidden>Confirmar tributação integral</button>
+    <button type="button" class="secondary" id="otherRule">Buscar outra regra</button></div>
+  </section>
   <p id="codeStatus" role="status"></p>
   <details id="manual"><summary>Ver ou editar códigos fiscais</summary>
   <p class="hint">Confira os dados preenchidos pelo nome ou pela nota. Altere apenas com orientação da Artecon.</p>
   <div class="grid goodsTax" data-goods hidden>
- <div class="field" data-goods><label for="ncm">Código do produto (NCM)</label><input id="ncm" inputmode="numeric" maxlength="8" placeholder="8 dígitos"></div>
+ <div class="field" data-goods><label for="ncm">Código do produto (NCM)</label><input id="ncm" inputmode="numeric" maxlength="10" placeholder="Ex.: 9403.30.00"></div>
  <div class="field" data-goods><label for="tipo">Tipo de documento</label><select id="tipo"><option value="55">NF-e (55)</option><option value="65">NFC-e (65)</option></select></div>
   </div>
 
@@ -1045,7 +1051,7 @@ function fiscalHint() {
     ? 'Simulação para ' + $('uf').value + ' em ' + $('date').value.split('-').reverse().join('/') + '. Confira se a operação e o destino são os mesmos.'
     : 'Informe onde o imposto se aplica. A simulação considera o regime regular.';
   const ctx = fiscalContext();
-  if($('cityTitle').classList)updateCityHelp();
+  if($('cityTitle').classList){updateCityHelp();syncProductRule();}
   const values = [
     ['findCity',ctx.uf+'|'+simulationCity()+'|'+$('municipio').value.trim(),$('municipio').value.trim() || (referenceCity()?'Usar capital':'Buscar')],
     ['findProduct',$('ncm').value+'|'+$('product').value,$('ncm').value?($('product').value||'Código informado'):'Escolher pelo nome'],
@@ -1246,7 +1252,7 @@ async function catalog(kind, params) {
   if (cached && cached.until > Date.now()) return cached.data;
   const data = (async () => {
     // Só consultas de tabelas públicas podem repetir em outra região. Nunca retransmitir notas ou simulações.
-    const loadCatalog = query => fetch(ENGINE_URL+'?'+query, {
+    const loadCatalog = query => fetch(ENGINE_URL+(kind==='ncm'?'-ncm':'')+'?'+query, {
       headers:localEngine ? {} : {apikey:SUPA_KEY}, signal:AbortSignal.timeout(22000)
     });
     let response = await loadCatalog(key);
@@ -1297,12 +1303,86 @@ async function officialRows(kind, ctx) {
     .map(x=>({code:x.codigo,cst:group.codigo,title:x.descricao||group.descricao,label:'CST '+group.codigo+' · '+group.descricao+' · '+x.descricao})));
 }
 
+function normalizedNcm(value){
+  const text=value.trim();
+  return /^(?:\d{8}|\d{4}\.\d{2}\.\d{2})$/.test(text)?text.replaceAll('.',''):'';
+}
+async function productRule(ncm,data,codigo){
+  const [rule]=await catalog('ncm',{ncm,data,codigo});
+  if(!rule || rule.ncm!==ncm || rule.data!==data || rule.codigo!==codigo || typeof rule.valido!=='boolean' || !rule.nome)
+    throw Error(unavailable);
+  return rule;
+}
+let lastProductKey='', productTicket=0;
+function syncProductRule(){
+  const ctx=fiscalContext(), ncm=normalizedNcm($('ncm').value);
+  const code=$(ctx.code).value.trim(), cst=$(ctx.cst).value.trim();
+  const key=!localEngine && !ctx.service && !$('taxPanel').hidden && ncm && validDate(ctx.data)
+     ? [ctx.doc,ctx.data,ncm,code,cst].join('|'):'';
+  if(lastProductKey===key)return;
+  lastProductKey=key;
+  const ticket=++productTicket;
+  $('productRule').hidden=!key;
+  $('useFull').hidden=true;
+  $('useFull').onclick=null;
+  if(!key)return;
+  if(!code && !cst)$('fiscal').open=true;
+  $('productTitle').textContent='NCM '+ncm;
+  const msg=$('ruleText');
+  if((code || cst) && !/^\d{6}$/.test(code)){
+    msg.textContent='Selecione uma regra ou complete o código de tributação.';
+    return;
+  }
+  msg.textContent='Conferindo o produto e a tributação na Receita…';
+  const candidate=code || '000001';
+  setTimeout(async()=>{
+    if(ticket!==productTicket)return;
+    try{
+      const [rule,rows]=await Promise.all([productRule(ncm,ctx.data,candidate),officialRows('classes',ctx)]);
+      if(ticket!==productTicket || normalizedNcm($('ncm').value)!==ncm)return;
+      $('productTitle').textContent=rule.nome+' · NCM '+ncm;
+      if(!$('product').value.trim()){
+        $('product').value=rule.nome.slice(0,150);
+        $('product').dataset.previousName=$('product').value;
+        $('findProductValue').textContent=$('product').value;
+      }
+      const matches=rows.filter(x=>x.code===candidate);
+      if(!rule.valido || matches.length!==1 || (!code && matches[0].cst!=='000')){
+        msg.textContent='A Receita não confirmou essa regra para o produto e a data. Confira a tributação com a Artecon.';
+        return;
+      }
+      const row=matches[0];
+      if(code){
+        msg.textContent=cst===row.cst?'CST '+cst+' · cClassTrib '+code+' — combinação compatível. Confira se vale para esta operação.':'Confira o CST da regra selecionada.';
+        return;
+      }
+      msg.textContent='Opção de tributação integral · CST 000 · cClassTrib 000001. O NCM sozinho não define a regra. Confirme com a Artecon antes de usar.';
+      $('useFull').hidden=false;
+      $('useFull').onclick=()=>{
+        if(ticket!==productTicket || $('cclass').value || $('cst').value || $('ncm').value!==ncm)return;
+        $('cclass').value=row.code;
+        $('cst').value=row.cst;
+        invalidateResult();
+        fiscalHint();
+        $('findClassValue').textContent='Tributação integral';
+        $('findClass').focus();
+      };
+    }catch(error){
+      if(ticket!==productTicket)return;
+      msg.textContent='Não foi possível conferir a regra. Confira o NCM e a data ou tente novamente.';
+      lastProductKey='';
+    }
+  },220);
+}
+if(!localEngine)$('otherRule').onclick=()=>searchCodes('classes');
 async function verifyCodes() {
   const ctx = fiscalContext();
   const city = simulationCity();
   const code = $(ctx.code).value.trim(), cst = $(ctx.cst).value.trim();
-  const [cities,services,classes] = await Promise.all([officialRows('municipios',ctx),
-    ctx.service ? officialRows('nbs',ctx) : null,officialRows('classes',ctx)]);
+  const [cities,services,classes,rule] = await Promise.all([officialRows('municipios',ctx),
+    ctx.service ? officialRows('nbs',ctx) : null,officialRows('classes',ctx),
+    !ctx.service && !localEngine ? productRule($('ncm').value.trim(),ctx.data,code) : null]);
+  if(rule && !rule.valido)throw Error('A Receita não confirmou a tributação para este NCM. Escolha outra regra com a Artecon.');
   if (!cities.some(x=>x.code===city)) throw Error('O município não consta na UF selecionada. Confira a cidade.');
   if (services && !services.some(x=>x.code===ctx.nbs)) throw Error('NBS não localizada para a data da venda. Confira o serviço.');
   const matches = classes.filter(x=>x.code===code);
@@ -1830,7 +1910,11 @@ document.addEventListener('input', event => {
   if (id === 'cclass') $('cst').value = '';
   if (id === 'nbs') $('serviceCst').value = $('serviceClass').value = '';
   if (id === 'tipo' || id==='ncm') $('cst').value = $('cclass').value = '';
-  if(id==='ncm')$('product').value='';
+  if(id==='ncm'){
+    $('product').value='';
+    const value=normalizedNcm($('ncm').value);
+    if(value)$('ncm').value=value;
+  }
   if(id==='nbs')$('serviceName').value='';
 
   if (id === 'date') {
@@ -1849,6 +1933,14 @@ document.addEventListener('input', event => {
 
     event.target.dataset.previousName = '';
     fiscalHint();
+  }
+  if(id==='product'){
+    const typed=normalizedNcm($('product').value);
+    if(typed || $('ncm').value){
+      $('cst').value=$('cclass').value='';
+      $('ncm').value=typed;
+      fiscalHint();
+    }
   }
   if (!event.target.closest('#entry') || event.target.id === 'product') invalidateResult();
   if (id === 'serviceClass' || id === 'cclass') completeCst(id);
