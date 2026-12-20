@@ -5,11 +5,11 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const html = readFileSync(require.resolve('../simulador-ibs-cbs/index.html'), 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function app() {
+function app(origin='http://localhost:8000') {
   const controls = {};
   const get = id => controls[id] ??= { value: '', dataset: {}, addEventListener() {} };
   const context = vm.createContext({
-    location: { origin: 'http://localhost:8000' },
+    location: { origin },
     document: { getElementById: get, addEventListener() {}, querySelectorAll: () => [] },
   });
   vm.runInContext(script, context);
@@ -387,4 +387,30 @@ test('piloto 2026 bloqueia divergência de IBS ou CBS na compra, venda e confer�
   total.gIBS.vIBS=1.33;
   total.gCBS.vCBS=11.97;
   assert.doesNotThrow(verify);
+});
+
+test('simulação padrão usa a capital da UF e preserva a cidade indicada, XML e exceções',()=>{
+  const {context,get}=app('https://arteconartescontabeis-design.github.io');
+  for(const [k,v] of Object.entries({operation:'sell',date:'2027-01-01',uf:'SP',cclass:'000001',cst:'000'}))get(k).value=v;
+  get('invoicePanel').hidden=true;
+  assert.equal(context.simulationCity(),'3550308');
+  assert.equal(context.num('rateIbsUf'),0.05);
+  assert.equal(context.num('rateIbsMun'),0.05);
+  get('uf').value='RJ';
+  assert.equal(context.simulationCity(),'3304557');
+  get('municipio').value='3303302';
+  assert.equal(context.simulationCity(),'3303302');
+  get('municipio').value='';
+  get('rateIbsMun').value='0';
+  assert.equal(context.simulationCity(),'');
+  get('rateIbsMun').value='';
+  get('invoicePanel').hidden=false;
+  assert.equal(context.simulationCity(),'');
+  get('invoicePanel').hidden=true;
+  get('date').value='2029-01-01';
+  assert.equal(context.simulationCity(),'');
+  get('date').value='2026-12-16';
+  assert.equal(context.simulationCity(),'3304557');
+  get('cclass').value='200052';
+  assert.equal(context.simulationCity(),'');
 });
