@@ -536,7 +536,7 @@ summary:before{color:var(--primary)}
   <details id="fiscal"><summary id="fiscalSummary">Dados fiscais da venda</summary>
   <div class="grid destination">
 
- <div class="field"><label for="uf">Estado da operação (UF)</label><select id="uf"><option value="">Selecione</option><option value="SP">SP</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>TO</option></select></div>
+ <div class="field"><label for="uf">Estado da operação</label><select id="uf"><option value="">Selecione</option><option value="SP">SP</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>TO</option></select></div>
   </div>
   <div class="grid goodsTax" data-goods hidden>
  <div class="field" data-goods><label for="ncm">Código do produto (NCM)</label><input id="ncm" inputmode="numeric" maxlength="8" placeholder="8 dígitos"></div>
@@ -544,9 +544,10 @@ summary:before{color:var(--primary)}
   </div>
   <p class="hint">Busque pelo nome ou código. Use a tributação confirmada pela Artecon.</p>
   <div class="actions lookups">
-    <button class="secondary" id="findCity"><span class="mustFill">Município<span class="sr"> obrigatório</span></span><strong id="findCityValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
     <button class="secondary" data-service hidden id="findNbs"><span class="mustFill">Serviço (NBS)<span class="sr"> obrigatório</span></span><strong id="findNbsValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
     <button class="secondary" id="findClass"><span class="mustFill">Tributação (CST e cClassTrib)<span class="sr"> obrigatório</span></span><strong id="findClassValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+    <button class="secondary" id="findCity"><span id="cityTitle" class="mustFill">Município</span><strong id="findCityValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+  <p id="cityHelp" class="hint" role="status"></p>
   </div>
   <div id="lookup" hidden>
     <label id="searchLabel" for="term"></label>
@@ -558,7 +559,7 @@ summary:before{color:var(--primary)}
   <p id="codeStatus" role="status"></p>
   <details id="manual"><summary>Já sabe os códigos? Digite aqui</summary>
   <div class="grid">
- <div class="field"><label for="municipio">Município (código IBGE)</label><input id="municipio" inputmode="numeric"  maxlength="7" placeholder="Ex.: 3550308"></div>
+ <div class="field"><label for="municipio">Código do município (IBGE)</label><input id="municipio" inputmode="numeric"  maxlength="7" placeholder="Ex.: 3550308"></div>
  <div class="field" data-service hidden><label for="nbs">NBS do serviço</label><input id="nbs" inputmode="numeric" maxlength="13" placeholder="9 dígitos"></div>
  <div class="field" data-service hidden><label for="serviceClass">cClassTrib do serviço</label><input id="serviceClass" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></div>
  <div class="field" data-service hidden><label for="serviceCst">CST do serviço</label><input id="serviceCst" inputmode="numeric" maxlength="3" placeholder="3 dígitos"></div>
@@ -676,6 +677,7 @@ const $=id=>document.getElementById(id);const money=n=>new Intl.NumberFormat('pt
 function num(id) {
   const field = $(id);
   const text = field.value.trim();
+  if(!text && ['rateIbsUf','rateIbsMun'].includes(id) && !field.validity?.badInput && standardIBS())return 0.05;
   if (!text && (id.startsWith('credit') || ['costVal','serviceExtra'].includes(id))) return 0;
   if (field.type === 'number') return field.valueAsNumber;
   const currency = ['oldSN','oldREG','oldDue','oldPaid','purchaseBase'].includes(id) || id === 'serviceCost' ||
@@ -842,12 +844,38 @@ function validDate(date) {
     Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date;
 }
 
+// Somente na simulação geral. O código de referência também é validado no catálogo da Receita.
+const capitaisIBGE={
+  AC:'1200401',AL:'2704302',AP:'1600303',AM:'1302603',BA:'2927408',CE:'2304400',DF:'5300108',
+  ES:'3205309',GO:'5208707',MA:'2111300',MT:'5103403',MS:'5002704',MG:'3106200',PA:'1501402',
+  PB:'2507507',PR:'4106902',PE:'2611606',PI:'2211001',RJ:'3304557',RN:'2408102',RS:'4314902',
+  RO:'1100205',RR:'1400100',SC:'4205407',SP:'3550308',SE:'2800308',TO:'1721000'
+};
+function standardSimulation(){
+  const ctx=fiscalContext();
+  return !localEngine && $('invoicePanel').hidden && validDate(ctx.data) && ctx.data<'2029-01-01'
+    && $(ctx.code).value.trim()==='000001' && $(ctx.cst).value.trim()==='000';
+}
+function standardIBS(){
+  return standardSimulation() && $('date').value>='2027-01-01';
+}
+function referenceCity(){
+  if(!standardSimulation())return '';
+  if(standardIBS() && ['rateIbsUf','rateIbsMun'].some(id=>{
+    const input=$(id);
+    return input.validity?.badInput || (input.value.trim() && Number(input.value)!==0.05);
+  }))return '';
+  return capitaisIBGE[$('uf').value] || '';
+}
+function simulationCity(){
+  return $('municipio').value.trim() || referenceCity();
+}
 function fiscalIssues(service) {
   const issues = [];
   const date = $('date').value;
   if (!validDate(date)) issues.push(['date','data da operação a partir de 2026']);
   if (!$('uf').value) issues.push(['uf','estado']);
-  if (!/^\d{7}$/.test($('municipio').value.trim())) issues.push(['municipio','município de incidência']);
+  if (!/^\d{7}$/.test(simulationCity())) issues.push(['municipio','município de incidência']);
   const codes = service
     ? [['nbs',9,'código do serviço (NBS)'],['serviceCst',3,'CST'],['serviceClass',6,'classificação tributária']]
     : [['ncm',8,'código do produto (NCM)'],['cst',3,'CST'],['cclass',6,'classificação tributária']];
@@ -988,6 +1016,18 @@ function legacyReport(scenarios,sale,service){
   return lines.join('\n');
 }
 
+function updateCityHelp(){
+  const optional=!!referenceCity(), chosen=$('municipio').value.trim();
+  $('cityTitle').textContent=optional?'Município (opcional)':'Município';
+  $('cityTitle').classList.toggle('mustFill',!optional);
+  $('cityHelp').textContent=optional&&!chosen?
+    'Usaremos a capital de '+$('uf').value+' como referência. Escolha outra cidade se precisar.':
+    chosen?'Confira o município selecionado.':!$('invoicePanel').hidden?'Confira o destino da nota.':!$(fiscalContext().code).value?'Escolha a tributação primeiro. O município pode ser opcional.':'Selecione o município da operação.';
+  for(const id of ['rateIbsUf','rateIbsMun'])$(id).placeholder=standardIBS()?'Padrão 0,05%':'Informe a taxa';
+  $('rates').querySelector('.hint').textContent=standardIBS()?
+    'Informe a CBS. O IBS padrão é de 0,05% para o estado e 0,05% para o município. Só preencha se for diferente.':
+    'Informe as três alíquotas confirmadas pela Artecon, inclusive quando forem zero.';
+}
 function fiscalHint() {
   legacyUI();
   const service = $('operation').value === 'service';
@@ -1000,8 +1040,9 @@ function fiscalHint() {
     ? 'Simulação para ' + $('uf').value + ' em ' + $('date').value.split('-').reverse().join('/') + '. Confira se a operação e o destino são os mesmos.'
     : 'Informe onde o imposto se aplica. A simulação considera o regime regular.';
   const ctx = fiscalContext();
+  if($('cityTitle').classList)updateCityHelp();
   const values = [
-    ['findCity',ctx.uf+'|'+$('municipio').value.trim(),$('municipio').value.trim()],
+    ['findCity',ctx.uf+'|'+simulationCity()+'|'+$('municipio').value.trim(),$('municipio').value.trim() || (referenceCity()?'Usar capital':'Buscar')],
     ['findNbs',ctx.data+'|'+ctx.nbs,ctx.nbs],
     ['findClass',[ctx.doc,ctx.data,service ? ctx.nbs : '',$(ctx.code).value,$(ctx.cst).value].join('|'),$(ctx.code).value]
   ];
@@ -1159,7 +1200,7 @@ function updateOperation() {
 async function calcTax(scenario) {
   const service = $('operation').value === 'service';
   const date = $('date').value;
-  const city = $('municipio').value.trim();
+  const city = simulationCity();
   const cst = $(service ? 'serviceCst' : 'cst').value.trim();
   const cClassTrib = $(service ? 'serviceClass' : 'cclass').value.trim();
   const item = {numero:1, cst, cClassTrib, baseCalculo:scenario.price};
@@ -1252,7 +1293,7 @@ async function officialRows(kind, ctx) {
 
 async function verifyCodes() {
   const ctx = fiscalContext();
-  const city = $('municipio').value.trim();
+  const city = simulationCity();
   const code = $(ctx.code).value.trim(), cst = $(ctx.cst).value.trim();
   const [cities,services,classes] = await Promise.all([officialRows('municipios',ctx),
     ctx.service ? officialRows('nbs',ctx) : null,officialRows('classes',ctx)]);
@@ -1421,7 +1462,7 @@ function presentComparison(a, b, sale, sources) {
   if(purchase){
     const lines=['TESTE EXPERIMENTAL · Compra regular · Sem validade fiscal'];
     if(b.pilotAlert)lines.push(b.pilotAlert);
-    if($('date').value>='2027-01-01')lines.push('Alíquotas informadas para teste · CBS '+num('rateCbs').toLocaleString('pt-BR')+'% · IBS estadual '+num('rateIbsUf').toLocaleString('pt-BR')+'% e municipal '+num('rateIbsMun').toLocaleString('pt-BR')+'%');
+    if($('date').value>='2027-01-01')lines.push('Alíquotas usadas no teste · CBS '+num('rateCbs').toLocaleString('pt-BR')+'% · IBS estadual '+num('rateIbsUf').toLocaleString('pt-BR')+'% e municipal '+num('rateIbsMun').toLocaleString('pt-BR')+'%');
     lines.push('Base '+money(b.purchaseBase)+' · IBS '+money(b.purchaseIbs)+' · CBS '+money(b.purchaseCbs),
       'Total bruto IBS + CBS do piloto · '+money(roundMoney(b.purchaseIbs+b.purchaseCbs)));
     if(!b.included)lines.push('Preço com impostos = '+money(b.purchaseBase)+' + '+money(b.purchaseIbs)+' + '+money(b.purchaseCbs)+' = '+money(b.buy));
@@ -1480,6 +1521,8 @@ function presentComparison(a, b, sale, sources) {
       (pilotActive?' Para simular IBS e CBS, escolha como recebeu o preço do fornecedor regular.':' IBS e CBS não foram calculados.');
   }
   $('taxSource').hidden = !sale&&!purchase;
+  if((sale||purchase) && !$('municipio').value.trim() && referenceCity())
+    sources.push('Simulação com a capital de '+$('uf').value+' como referência (IBGE '+referenceCity()+').');
   $('taxSource').textContent = sources.join(' ');
   $('engineVersion').textContent = sale
     ? 'A Artecon calcula o preço, o lucro e os valores líquidos com os créditos informados.'
@@ -2666,9 +2709,10 @@ $('audit').addEventListener('click', async () => {
     mark('purchaseBase',purchase && $('purchaseMode').value==='included');
     mark('marginVal',sale);
     for(const id of ['serviceCost','serviceTarget','serviceClass','serviceCst','nbs'])mark(id,service);
-    for(const id of ['uf','municipio'])mark(id,fiscal);
+    mark('uf',fiscal);
+    mark('municipio',fiscal && !referenceCity());
     for(const id of ['ncm','cst','cclass','tipo'])mark(id,sale||purchase);
-    for(const id of ['rateCbs','rateIbsUf','rateIbsMun'])mark(id,fiscal&&$('date').value>='2027-01-01');
+    for(const id of ['rateCbs','rateIbsUf','rateIbsMun'])mark(id,fiscal&&$('date').value>='2027-01-01' && (id==='rateCbs'||!standardIBS()));
     for(const id of ['item','supplier','paid'])mark(id,!$('invoicePanel').hidden && !service);
     for(const id of ['supportEmail','supportPassword'])mark(id,true);
     labels.get('marginVal').textContent=$('marginType').value==='percent'?'Margem desejada (%)':'Lucro por unidade (R$)';
@@ -2678,7 +2722,8 @@ $('audit').addEventListener('click', async () => {
     $('serviceGuide').hidden=$('serviceMode').value!=='margin';
   }
   for(const event of ['input','change','click'])document.addEventListener(event,refreshFields);
-  new MutationObserver(refreshFields).observe($('invoicePanel'),{attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(()=>{fiscalHint();refreshFields()}).observe($('invoicePanel'),{attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(refreshFields).observe($('cityTitle'),{attributes:true,attributeFilter:['class']});
   refreshFields();
 })();
 </script>
