@@ -330,6 +330,8 @@ summary:before{color:var(--primary)}
 .rateInfo{margin:12px 0;padding:12px 14px;background:#f0f7fc;border-left:3px solid #0875a8;border-radius:8px}
 #rateNote{font-size:14px;line-height:1.55;margin:0;color:#15394b}
 #legacyRule{background:transparent;color:#075a82;font-size:13px;padding:6px 0 0;min-height:30px;text-decoration:underline;text-underline-offset:3px}
+#findProductValue,#findClassValue,#findNbsValue{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#manual .goodsTax{margin-bottom:14px}
 </style>
 </head>
 <body>
@@ -538,14 +540,11 @@ summary:before{color:var(--primary)}
 
  <div class="field"><label for="uf">Estado da operação</label><select id="uf"><option value="">Selecione</option><option value="SP">SP</option><option>AC</option><option>AL</option><option>AM</option><option>AP</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MG</option><option>MS</option><option>MT</option><option>PA</option><option>PB</option><option>PE</option><option>PI</option><option>PR</option><option>RJ</option><option>RN</option><option>RO</option><option>RR</option><option>RS</option><option>SC</option><option>SE</option><option>TO</option></select></div>
   </div>
-  <div class="grid goodsTax" data-goods hidden>
- <div class="field" data-goods><label for="ncm">Código do produto (NCM)</label><input id="ncm" inputmode="numeric" maxlength="8" placeholder="8 dígitos"></div>
- <div class="field" data-goods><label for="tipo">Tipo de documento</label><select id="tipo"><option value="55">NF-e (55)</option><option value="65">NFC-e (65)</option></select></div>
-  </div>
-  <p class="hint">Busque pelo nome ou código. Use a tributação confirmada pela Artecon.</p>
+  <p class="hint">Escolha o item pelo nome. Depois, confira a tributação com a Artecon.</p>
   <div class="actions lookups">
-    <button class="secondary" data-service hidden id="findNbs"><span class="mustFill">Serviço (NBS)<span class="sr"> obrigatório</span></span><strong id="findNbsValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
-    <button class="secondary" id="findClass"><span class="mustFill">Tributação (CST e cClassTrib)<span class="sr"> obrigatório</span></span><strong id="findClassValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+    <button type="button" class="secondary" data-goods hidden id="findProduct"><span class="mustFill">Produto<span class="sr"> obrigatório</span></span><strong id="findProductValue">Escolher pelo nome</strong><span aria-hidden="true">›</span></button>
+    <button class="secondary" data-service hidden id="findNbs"><span class="mustFill">Serviço<span class="sr"> obrigatório</span></span><strong id="findNbsValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+    <button class="secondary" id="findClass"><span class="mustFill">Como é tributado?<span class="sr"> obrigatório</span></span><strong id="findClassValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
     <button class="secondary" id="findCity"><span id="cityTitle" class="mustFill">Município</span><strong id="findCityValue">Buscar</strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
   <p id="cityHelp" class="hint" role="status"></p>
   </div>
@@ -557,7 +556,13 @@ summary:before{color:var(--primary)}
     <button class="secondary" id="closeLookup">Fechar busca</button>
   </div>
   <p id="codeStatus" role="status"></p>
-  <details id="manual"><summary>Já sabe os códigos? Digite aqui</summary>
+  <details id="manual"><summary>Ver ou editar códigos fiscais</summary>
+  <p class="hint">Confira os dados preenchidos pelo nome ou pela nota. Altere apenas com orientação da Artecon.</p>
+  <div class="grid goodsTax" data-goods hidden>
+ <div class="field" data-goods><label for="ncm">Código do produto (NCM)</label><input id="ncm" inputmode="numeric" maxlength="8" placeholder="8 dígitos"></div>
+ <div class="field" data-goods><label for="tipo">Tipo de documento</label><select id="tipo"><option value="55">NF-e (55)</option><option value="65">NFC-e (65)</option></select></div>
+  </div>
+
   <div class="grid">
  <div class="field"><label for="municipio">Código do município (IBGE)</label><input id="municipio" inputmode="numeric"  maxlength="7" placeholder="Ex.: 3550308"></div>
  <div class="field" data-service hidden><label for="nbs">NBS do serviço</label><input id="nbs" inputmode="numeric" maxlength="13" placeholder="9 dígitos"></div>
@@ -1043,14 +1048,15 @@ function fiscalHint() {
   if($('cityTitle').classList)updateCityHelp();
   const values = [
     ['findCity',ctx.uf+'|'+simulationCity()+'|'+$('municipio').value.trim(),$('municipio').value.trim() || (referenceCity()?'Usar capital':'Buscar')],
-    ['findNbs',ctx.data+'|'+ctx.nbs,ctx.nbs],
+    ['findProduct',$('ncm').value+'|'+$('product').value,$('ncm').value?($('product').value||'Código informado'):'Escolher pelo nome'],
+    ['findNbs',ctx.data+'|'+ctx.nbs+'|'+$('serviceName').value,ctx.nbs?($('serviceName').value||'Código informado'):'Escolher pelo nome'],
     ['findClass',[ctx.doc,ctx.data,service ? ctx.nbs : '',$(ctx.code).value,$(ctx.cst).value].join('|'),$(ctx.code).value]
   ];
   for (const [id,key,code] of values) {
     const field = $(id+'Value');
     if (field.dataset.key !== key) {
       field.dataset.key = key;
-      field.textContent = code || 'Buscar';
+      field.textContent = id==='findClass' ? (code?'Regra informada':'Escolher regra') : code || 'Buscar';
     }
   }
 }
@@ -1288,7 +1294,7 @@ async function officialRows(kind, ctx) {
     service ? catalog('aplicaveis',{nbs,data}) : null]);
   return groups.flatMap(group=>(group.classificacoesTributarias || [])
     .filter(x=>/^\d{3}$/.test(group.codigo) && /^\d{6}$/.test(x.codigo) && (!allowed || allowed.includes(x.codigo)))
-    .map(x=>({code:x.codigo,cst:group.codigo,label:'CST '+group.codigo+' · '+group.descricao+' · '+x.descricao})));
+    .map(x=>({code:x.codigo,cst:group.codigo,title:x.descricao||group.descricao,label:'CST '+group.codigo+' · '+group.descricao+' · '+x.descricao})));
 }
 
 async function verifyCodes() {
@@ -1319,7 +1325,7 @@ async function searchCodes(kind,query='') {
   const ctx = fiscalContext();
   const input = $('term');
   $('lookup').hidden = false;
-  $('searchLabel').textContent = {municipios:'Município ou código IBGE',nbs:'Serviço ou código NBS',classes:'Descrição, CST ou cClassTrib'}[kind];
+  $('searchLabel').textContent = {municipios:'Município ou código IBGE',nbs:'Serviço ou código NBS',classes:'Buscar tributação por descrição ou código'}[kind];
   input.value = query;
   input.oninput = null;
   input.focus();
@@ -1342,18 +1348,24 @@ async function searchCodes(kind,query='') {
       for (const row of options.slice(0,30)) {
         const button = document.createElement('button');
         button.className = 'secondary';
-        button.textContent = row.code+' · '+row.label;
+        button.textContent = kind==='classes' ? row.title+' · '+row.code : row.label+' · '+row.code;
         button.onclick = () => {
           if (version !== searchVersion) return;
           const id = kind==='classes' ? ctx.code : kind==='nbs' ? 'nbs' : 'municipio';
+          if(kind!=='municipios')delete $('serviceClass').dataset.automatic;
           $(id).value = row.code;
           if (kind==='classes') $(ctx.cst).value = row.cst;
-          if (kind==='nbs') $('serviceClass').value = $('serviceCst').value = '';
+          if (kind==='nbs') {
+            $('serviceClass').value = $('serviceCst').value = '';
+            $('serviceName').value=row.label.slice(0,150);
+            $('serviceName').dataset.previousName=$('serviceName').value;
+          }
           invalidateResult();
           fiscalHint();
           const buttonId = kind==='classes' ? 'findClass' : kind==='nbs' ? 'findNbs' : 'findCity';
-          $(buttonId+'Value').textContent = row.label;
-          $('codeStatus').textContent = 'Código selecionado · '+row.code;
+          $(buttonId+'Value').textContent = row.title||row.label;
+          $('codeStatus').textContent = kind==='classes'?'Tributação selecionada. Confira os códigos nos detalhes.':'Seleção registrada.';
+          if(kind==='nbs')suggestServiceTax();
           $(buttonId).focus();
         };
         $('choices').append(button);
@@ -1365,6 +1377,11 @@ async function searchCodes(kind,query='') {
     if (version===searchVersion) $('lookupStatus').textContent = taxErrorMessage(error);
   }
 }
+$('findProduct').addEventListener('click',()=>{
+  $('product').focus();
+  $('product').click();
+  $('product').scrollIntoView({block:'center'});
+});
 $('findCity').addEventListener('click',()=>searchCodes('municipios'));
 $('findNbs').addEventListener('click',()=>searchCodes('nbs',$('serviceName').value.trim()));
 $('findClass').addEventListener('click',()=>searchCodes('classes',$(fiscalContext().cst).value.trim()));
@@ -1592,12 +1609,17 @@ function clearIssues() {
 
 function showIssues(issues) {
   $('status').textContent = 'Cálculo bloqueado. Confira os campos destacados.';
-  for (const [id,label] of issues) {
+  const shortcuts={ncm:'findProduct',nbs:'findNbs',cst:'findClass',cclass:'findClass',serviceCst:'findClass',serviceClass:'findClass',municipio:'findCity'};
+  const visible=id=>!$('manual').open && shortcuts[id] && !$(id).value ? shortcuts[id] : id;
+  const firstId=visible(issues[0][0]);
+  for (const [raw,label] of issues) {
+    const id=visible(raw);
     const field = $(id);
+    if(field.getAttribute('aria-invalid')==='true')continue;
     const error = document.createElement('span');
     error.id = id+'Error';
     error.className = 'field-error';
-    error.textContent = 'Informe ' + label + '.';
+    error.textContent = ({findProduct:'Escolha o produto pelo nome.',findNbs:'Escolha o serviço pelo nome.',findClass:'Escolha a tributação confirmada pela Artecon.',findCity:'Escolha a cidade da operação.'})[id] || 'Informe ' + label + '.';
     field.after(error);
     field.setAttribute('aria-invalid','true');
     field.setAttribute('aria-describedby',error.id);
@@ -1605,7 +1627,7 @@ function showIssues(issues) {
       if (parent.tagName === 'DETAILS') parent.open = true;
     }
   }
-  const first = $(issues[0][0]);
+  const first = $(firstId);
   first.focus({preventScroll:true});
   first.scrollIntoView({block:'center'});
 }
@@ -1803,12 +1825,19 @@ document.addEventListener('input', event => {
   if(id==='buySN'||id==='buyREG')$('old'+id.slice(3)).value='';
   if(['clientTax','legacyRule','periodCompare'].includes(id))legacyUI();
   if (id === 'uf') $('municipio').value = '';
+  if (id==='serviceClass'||id==='serviceCst'||id==='nbs')delete $('serviceClass').dataset.automatic;
   if (id === 'serviceClass') $('serviceCst').value = '';
   if (id === 'cclass') $('cst').value = '';
   if (id === 'nbs') $('serviceCst').value = $('serviceClass').value = '';
-  if (id === 'tipo') $('cst').value = $('cclass').value = '';
+  if (id === 'tipo' || id==='ncm') $('cst').value = $('cclass').value = '';
+  if(id==='ncm')$('product').value='';
+  if(id==='nbs')$('serviceName').value='';
 
   if (id === 'date') {
+    if($('serviceClass').dataset.automatic){
+      $('serviceCst').value=$('serviceClass').value='';
+      delete $('serviceClass').dataset.automatic;
+    }
     $('date').dataset.year = $('date').value.slice(0,4);
     for (const id of ['rateCbs','rateIbsUf','rateIbsMun']) $(id).value = '';
   }
@@ -1824,6 +1853,35 @@ document.addEventListener('input', event => {
   if (!event.target.closest('#entry') || event.target.id === 'product') invalidateResult();
   if (id === 'serviceClass' || id === 'cclass') completeCst(id);
 });
+function soleStandardClass(rows){
+  return rows.length===1 && rows[0].code==='000001' && rows[0].cst==='000' ? rows[0] : null;
+}
+let serviceLookup=0;
+async function suggestServiceTax(){
+  const ctx=fiscalContext(), token=++serviceLookup;
+  if(!ctx.service || !/^\d{9}$/.test(ctx.nbs))return;
+  const unchanged=()=>token===serviceLookup && fiscalContext().service && fiscalContext().nbs===ctx.nbs &&
+    $('date').value===ctx.data && !$('serviceClass').value && !$('serviceCst').value;
+  $('codeStatus').textContent='Verificando a tributação do serviço na Receita…';
+  try {
+    const rows=await officialRows('classes',ctx);
+    if(!unchanged())return;
+    const match=soleStandardClass(rows);
+    if(!match){
+      $('codeStatus').textContent=rows.length?'Escolha a regra confirmada pela Artecon em “Como é tributado?”.':'A Receita não indicou uma regra para este serviço. Consulte a Artecon.';
+      return;
+    }
+    $('serviceClass').value=match.code;
+    $('serviceClass').dataset.automatic='1';
+    $('serviceCst').value=match.cst;
+    invalidateResult();
+    fiscalHint();
+    $('findClassValue').textContent=match.title||'Tributação integral';
+    $('codeStatus').textContent='A Receita listou apenas a tributação integral. Confira antes de calcular.';
+  }catch(error){
+    if(unchanged())$('codeStatus').textContent=taxErrorMessage(error);
+  }
+}
 async function completeCst(field) {
     const ctx = fiscalContext();
     const code = $(field).value.trim();
@@ -2646,7 +2704,11 @@ $('audit').addEventListener('click', async () => {
                 close();invalidateResult();fiscalHint();
                 if(service)$('findNbsValue').textContent=r.label;
                 input.focus();input.dataset.previousName=input.value;
-                $('codeStatus').textContent=(service?'NBS ':'NCM ')+r.code+' selecionado. Confira a classificação para a data informada.';
+                $('codeStatus').textContent='Código do produto preenchido. Confirme a tributação.';
+                if(service){
+                  delete $('serviceClass').dataset.automatic;
+                  suggestServiceTax();
+                }
               };
               items.append(b);
             }
